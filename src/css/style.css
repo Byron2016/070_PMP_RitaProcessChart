@@ -5,9 +5,13 @@ body {
   font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: #f0f2f5;
   margin: 0;
-  padding: 30px;
+  padding: 20px;
+  box-sizing: border-box;
   display: flex;
   justify-content: center;
+  align-items: stretch;
+  height: 100vh;
+  overflow: hidden;
 }
 
 /* Contenedor del título y el botón */
@@ -189,9 +193,10 @@ body {
 
 .contenedor {
   display: flex;
-  gap: 25px;
-  align-items: flex-start;
-  max-width: 100%;
+  gap: 20px;
+  width: 100%;
+  max-width: 1600px;
+  height: calc(100vh - 40px);
 }
 
 /* =========================================
@@ -200,7 +205,6 @@ body {
 .columna {
   background-color: #ebedf0;
   width: 200px;
-  min-height: 500px;
   border-radius: 8px;
   padding: 12px;
   display: flex;
@@ -208,6 +212,30 @@ body {
   border: 2px solid transparent;
   transition: background-color 0.2s, border 0.2s;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-sizing: border-box;
+}
+
+/* Scroll vertical independiente para PENDING */
+#pending.columna {
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c7d0 transparent;
+}
+
+#pending.columna::-webkit-scrollbar {
+  width: 6px;
+}
+
+#pending.columna::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#pending.columna::-webkit-scrollbar-thumb {
+  background-color: #c1c7d0;
+  border-radius: 3px;
 }
 
 /* Títulos de las columnas */
@@ -237,6 +265,11 @@ body {
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   border: 1px solid #c1c7d0;
+  flex-grow: 1;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Asegurar que el H2 de Completed se comporte como el H3 de las columnas */
@@ -259,9 +292,14 @@ body {
 .fases-container {
   display: flex;
   gap: 12px;
-  /* Permite que las columnas bajen a la siguiente línea en tablets si no caben */
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-grow: 1;
+  overflow: hidden;
+  align-items: stretch;
+}
+
+.fases-container .columna {
+  height: 100%;
+  overflow-y: auto;
 }
 
 /* =========================================
@@ -278,6 +316,7 @@ body {
   color: #172b4d;
   border-left: 4px solid #4a90e2; /* Detalle de color lateral */
   transition: transform 0.1s, box-shadow 0.1s;
+  flex-shrink: 0;
 }
 
 .item:hover {
@@ -330,6 +369,7 @@ body {
   margin-bottom: 10px;
   min-height: 50px; /* Ajusta según el alto promedio de tus items */
   transition: all 0.1s ease-out;
+  flex-shrink: 0;
 }
 
 /* Responsividad: si la pantalla es pequeña, permite scroll horizontal */
@@ -342,21 +382,42 @@ body {
 
 /* Ajuste para Tablets y Móviles */
 @media (max-width: 1024px) {
+  body {
+    height: auto;
+    overflow: auto;
+  }
+
   .contenedor {
     flex-direction: column; /* Apila Pending arriba y Completed abajo */
     align-items: center;
+    height: auto;
+  }
+
+  #pending.columna {
+    height: auto;
+    max-height: 450px;
+    width: 90%;
+    max-width: 400px;
+    margin-bottom: 20px;
+  }
+
+  .super-columna {
+    height: auto;
+    width: 100%;
   }
 
   .columna {
     width: 90%; /* Ocupa casi todo el ancho disponible */
     max-width: 400px;
     margin-bottom: 20px;
+    height: auto;
   }
 
   .fases-container {
     flex-direction: column;
     align-items: center;
     width: 100%;
+    overflow: visible;
   }
 }
 
@@ -366,6 +427,7 @@ body {
   margin-bottom: 15px;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .filter-input {
