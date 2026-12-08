@@ -14,19 +14,37 @@ const placeholder = document.createElement("div");
 placeholder.className = "placeholder";
 
 let pmpTasks = [];
+let pmpGroups = [];
 
 // 2. Carga inicial de datos
 async function loadPmpData() {
   try {
     // Cambia la ruta según tu archivo real (pmp_data.json o pmp_data_test.json)
     const response = await fetch("./src/data/pmp_data.json");
-    //const response = await fetch("./data/pmp_data_test.json");
+    //const response = await fetch("./src/data/pmp_data_test.json");
     const data = await response.json();
-    pmpTasks = data.tasks;
+    pmpTasks = data.tasks || [];
+    pmpGroups = data.groups || [];
+    renderGroupHeaders();
     renderPendingTasks();
+    actualizarPuntuacionesTablero();
   } catch (error) {
     console.error("Error cargando el JSON:", error);
   }
+}
+
+// Renderiza el título y el total de tareas de cada grupo desde el JSON
+function renderGroupHeaders() {
+  pmpGroups.forEach(({ id, key, label, total }) => {
+    const h3 = document.querySelector(`#${id} .title-row h3`);
+    if (h3) {
+      const groupTotal =
+        total ?? pmpTasks.filter((t) => t.group === key).length;
+      const tituloBase = label || h3.dataset.baseTitle || h3.textContent.trim();
+      h3.dataset.baseTitle = tituloBase;
+      h3.innerHTML = `${tituloBase} <span class="group-total">(${groupTotal})</span>`;
+    }
+  });
 }
 
 // 3. Función de barajado (Fisher-Yates)
@@ -42,16 +60,11 @@ function shuffle(array) {
 function renderPendingTasks() {
   if (pmpTasks.length === 0) return;
 
-  // Limpiar todas las columnas (Pending y las de Completed)
-  // const todosLosItems = document.querySelectorAll(".item");
-  // todosLosItems.forEach((item) => item.remove());
-
   // Limpiar elementos de columna pending
   const pendingItems = pendingColumn.querySelectorAll(".item");
   pendingItems.forEach((item) => item.remove());
 
   const randomizedTasks = shuffle([...pmpTasks]);
-  // const randomizedTasks = [...pmpTasks];
   randomizedTasks.forEach((task) => {
     const taskDiv = document.createElement("div");
     taskDiv.className = "item";
@@ -111,18 +124,10 @@ function getDragAfterElement(container, y) {
  * y los devuelve a PENDING barajados.
  */
 function resetAllCompleted() {
-  // 1. Identificamos todas las columnas que están dentro de la sección completed
-  const phases = [
-    "initiating",
-    "planning",
-    "executing",
-    "monitoring",
-    "closing",
-  ];
   let itemsToReturn = [];
 
-  // 2. Recolectamos los items de cada una
-  phases.forEach((id) => {
+  // Recolectamos los items de cada grupo definido en el JSON
+  pmpGroups.forEach(({ id }) => {
     const col = document.getElementById(id);
     if (col) {
       const items = Array.from(col.querySelectorAll(".item"));
@@ -134,14 +139,14 @@ function resetAllCompleted() {
 
   if (itemsToReturn.length === 0) return;
 
-  // 3. Obtenemos lo que ya esté en Pending
+  // Obtenemos lo que ya esté en Pending
   const currentPending = Array.from(pendingColumn.querySelectorAll(".item"));
   const totalToShuffle = [...itemsToReturn, ...currentPending];
 
-  // 4. Limpiamos Pending para el nuevo barajado
+  // Limpiamos Pending para el nuevo barajado
   currentPending.forEach((item) => item.remove());
 
-  // 5. Mezclamos y reinsertamos en Pending
+  // Mezclamos y reinsertamos en Pending
   const shuffled = shuffle(totalToShuffle);
   shuffled.forEach((item) => pendingColumn.appendChild(item));
 
@@ -217,31 +222,27 @@ columnas.forEach((columna) => {
 
 // Function to update evaluations
 function actualizarPuntuacionesTablero() {
-  const fasesIds = [
-    "initiating",
-    "planning",
-    "executing",
-    "monitoring",
-    "closing",
-  ];
   let aciertosGlobalesTotal = 0; // Para el cálculo global
 
   const getClaseColor = (valor) => {
-    if (valor < 50) return "stat-low";
-    if (valor < 85) return "stat-medium";
+    const num = parseFloat(valor);
+    if (num < 50) return "stat-low";
+    if (num < 85) return "stat-medium";
     return "stat-high";
   };
 
-  fasesIds.forEach((id) => {
+  pmpGroups.forEach(({ id, key, total }) => {
     const columna = document.getElementById(id);
+    if (!columna) return;
+
     const itemsEnColumna = Array.from(columna.querySelectorAll(".item"));
-    const grupoCorrecto = id.toUpperCase();
+    const grupoCorrecto = key;
 
     const secuenciaMaestra = pmpTasks
       .filter((t) => t.group === grupoCorrecto)
       .map((t) => t.id);
 
-    const totalItemsEsperados = secuenciaMaestra.length;
+    const totalItemsEsperados = total ?? secuenciaMaestra.length;
     const correctosEnFase = itemsEnColumna.filter(
       (item) => item.dataset.correctGroup === grupoCorrecto
     ).length;
@@ -293,11 +294,15 @@ function actualizarPuntuacionesTablero() {
     }
   });
 
-  // --- NUEVA LÓGICA PARA LA BARRA COMPLETED ---
+  // --- LÓGICA PARA LA BARRA COMPLETED ---
   const totalTareas = pmpTasks.length;
   const tasksInPending = pendingColumn.querySelectorAll(".item").length;
-  const pctPending = ((tasksInPending / totalTareas) * 100).toFixed(1);
-  const pctGlobal = ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1);
+  const pctPending =
+    totalTareas > 0 ? ((tasksInPending / totalTareas) * 100).toFixed(1) : "0.0";
+  const pctGlobal =
+    totalTareas > 0
+      ? ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1)
+      : "0.0";
 
   const statsGlobal = document.getElementById("stats-completed");
   if (statsGlobal) {
@@ -333,124 +338,9 @@ const resultadosLista = document.getElementById("resultados-lista");
 function evaluarProgreso() {
   const totalTareas = pmpTasks.length;
   const tasksInPending = pendingColumn.querySelectorAll(".item").length;
-  const pctPending = ((tasksInPending / totalTareas) * 100).toFixed(1);
+  const pctPending =
+    totalTareas > 0 ? ((tasksInPending / totalTareas) * 100).toFixed(1) : "0.0";
 
-  const fasesIds = [
-    "initiating",
-    "planning",
-    "executing",
-    "monitoring",
-    "closing",
-  ];
-  let aciertosGlobalesTotal = 0;
-  let reporteFases = "";
-
-  // Función auxiliar para determinar la clase CSS según el valor
-  const getClaseColor = (valor) => {
-    if (valor < 50) return "stat-low";
-    if (valor < 85) return "stat-medium";
-    return "stat-high";
-  };
-
-  fasesIds.forEach((id) => {
-    const columna = document.getElementById(id);
-    const itemsEnColumna = Array.from(columna.querySelectorAll(".item"));
-    const grupoCorrecto = id.toUpperCase();
-
-    const secuenciaMaestra = pmpTasks
-      .filter((t) => t.group === grupoCorrecto)
-      .map((t) => t.id);
-
-    const totalItemsEsperados = secuenciaMaestra.length;
-    const correctosEnFase = itemsEnColumna.filter(
-      (item) => item.dataset.correctGroup === grupoCorrecto
-    ).length;
-    aciertosGlobalesTotal += correctosEnFase;
-
-    const pctAciertosGrupo =
-      totalItemsEsperados > 0
-        ? ((correctosEnFase / totalItemsEsperados) * 100).toFixed(1)
-        : "0.0";
-
-    let puntosOrden = 0;
-    itemsEnColumna.forEach((item, index) => {
-      const idActual = item.id;
-      const posicionEnMaestra = secuenciaMaestra.indexOf(idActual);
-      if (posicionEnMaestra !== -1) {
-        if (index === 0) {
-          if (posicionEnMaestra === 0) puntosOrden++;
-        } else {
-          const idAnterior = itemsEnColumna[index - 1].id;
-          const posicionAnteriorEnMaestra =
-            secuenciaMaestra.indexOf(idAnterior);
-          if (
-            posicionAnteriorEnMaestra !== -1 &&
-            posicionEnMaestra > posicionAnteriorEnMaestra
-          ) {
-            puntosOrden++;
-          }
-        }
-      }
-    });
-
-    const pctOrden =
-      itemsEnColumna.length > 0
-        ? ((puntosOrden / itemsEnColumna.length) * 100).toFixed(1)
-        : "0.0";
-
-    // --- ACTUALIZACIÓN DINÁMICA EN EL TABLERO ---
-    const statsFase = document.getElementById(`stats-${id}`);
-    if (statsFase) {
-      statsFase.innerHTML = `
-        Aciertos: <span class="stat-val ${getClaseColor(
-          pctAciertosGrupo
-        )}">${pctAciertosGrupo}%</span> | 
-        Orden: <span class="stat-val ${getClaseColor(
-          pctOrden
-        )}">${pctOrden}%</span>
-      `;
-    }
-
-    reporteFases += `
-    <div class="resultado-grupo">
-        <div class="grupo-header"><h4>${grupoCorrecto}</h4></div>
-        <div class="grupo-data-line">
-            <span class="data-item">Aciertos: <strong>${pctAciertosGrupo}%</strong></span>
-            <span class="data-separator">|</span>
-            <span class="data-item">Orden: <strong>${pctOrden}%</strong></span>
-        </div>
-    </div>`;
-  });
-
-  const pctGlobal = ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1);
-
-  // ACTUALIZACIÓN DE LA BARRA PRINCIPAL DE "COMPLETED"
-  const statsGlobal = document.getElementById("stats-completed");
-  if (statsGlobal) {
-    statsGlobal.innerHTML = `
-      Pendientes: <span class="stat-val">${pctPending}%</span> | 
-      Aciertos totales: <span class="stat-val ${getClaseColor(
-        pctGlobal
-      )}">${pctGlobal}%</span>
-    `;
-  }
-
-  resultadosLista.innerHTML = reporteFases;
-  modal.style.display = "block";
-}
-
-function evaluarProgreso() {
-  const totalTareas = pmpTasks.length;
-  const tasksInPending = pendingColumn.querySelectorAll(".item").length;
-  const pctPending = ((tasksInPending / totalTareas) * 100).toFixed(1);
-
-  const fasesIds = [
-    "initiating",
-    "planning",
-    "executing",
-    "monitoring",
-    "closing",
-  ];
   let aciertosGlobalesTotal = 0;
   let reporteFases = "";
 
@@ -462,17 +352,20 @@ function evaluarProgreso() {
     return "stat-high"; // Verde
   };
 
-  fasesIds.forEach((id) => {
+  pmpGroups.forEach(({ id, key, label, total }) => {
     const columna = document.getElementById(id);
+    if (!columna) return;
+
     const itemsEnColumna = Array.from(columna.querySelectorAll(".item"));
-    const grupoCorrecto = id.toUpperCase();
+    const grupoCorrecto = key;
+    const tituloGrupo = label || key;
 
     // 1. Obtener la secuencia correcta del JSON para esta fase
     const secuenciaMaestra = pmpTasks
       .filter((t) => t.group === grupoCorrecto)
       .map((t) => t.id);
 
-    const totalItemsEsperados = secuenciaMaestra.length;
+    const totalItemsEsperados = total ?? secuenciaMaestra.length;
 
     // 2. Calcular Aciertos (¿Está la tarea en la columna correcta?)
     const correctosEnFase = itemsEnColumna.filter(
@@ -531,7 +424,7 @@ function evaluarProgreso() {
     // 5. Construir el HTML para el MODAL (detalles por fase)
     reporteFases += `
       <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
-          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${grupoCorrecto}</h4>
+          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${totalItemsEsperados})</h4>
           <div class="grupo-data-line" style="font-size: 0.9rem;">
               <span>Aciertos: <strong class="${getClaseColor(
                 pctAciertosGrupo
@@ -545,7 +438,10 @@ function evaluarProgreso() {
   });
 
   // --- CÁLCULO Y RENDERIZADO DEL RESUMEN GLOBAL EN EL MODAL ---
-  const pctGlobal = ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1);
+  const pctGlobal =
+    totalTareas > 0
+      ? ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1)
+      : "0.0";
 
   // Actualizar la barra superior de "COMPLETED" en la pantalla principal
   const statsGlobal = document.getElementById("stats-completed");
@@ -584,7 +480,6 @@ window.addEventListener("click", (e) => {
 });
 
 // filter
-
 const filterInput = document.getElementById("task-filter");
 const clearFilterBtn = document.getElementById("clear-filter");
 

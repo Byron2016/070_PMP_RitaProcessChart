@@ -1,4 +1,36 @@
 {
+  "groups": [
+    {
+      "id": "initiating",
+      "key": "INITIATING",
+      "label": "INITIATING",
+      "total": 10
+    },
+    {
+      "id": "planning",
+      "key": "PLANNING",
+      "label": "PLANNING",
+      "total": 25
+    },
+    {
+      "id": "executing",
+      "key": "EXECUTING",
+      "label": "EXECUTING",
+      "total": 22
+    },
+    {
+      "id": "monitoring",
+      "key": "MONITORING",
+      "label": "MONITORING & CONTROLLING",
+      "total": 19
+    },
+    {
+      "id": "closing",
+      "key": "CLOSING",
+      "label": "CLOSING",
+      "total": 9
+    }
+  ],
   "tasks": [
     { "id": "init-01", "content": "Select project manager", "group": "INITIATING" },
     { "id": "init-02", "content": "Determine company culture and existing systems", "group": "INITIATING" },
