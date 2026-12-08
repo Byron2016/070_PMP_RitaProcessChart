@@ -21,12 +21,13 @@ async function loadPmpData() {
   try {
     // Cambia la ruta según tu archivo real (pmp_data.json o pmp_data_test.json)
     const response = await fetch("./src/data/pmp_data.json");
-    //const response = await fetch("./src/data/pmp_data_test.json");
+    //const response = await fetch("./data/pmp_data_test.json");
     const data = await response.json();
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
     renderGroupHeaders();
     renderPendingTasks();
+    actualizarContadoresColumnas();
     actualizarPuntuacionesTablero();
   } catch (error) {
     console.error("Error cargando el JSON:", error);
@@ -42,8 +43,38 @@ function renderGroupHeaders() {
         total ?? pmpTasks.filter((t) => t.group === key).length;
       const tituloBase = label || h3.dataset.baseTitle || h3.textContent.trim();
       h3.dataset.baseTitle = tituloBase;
+      h3.dataset.groupTotal = groupTotal;
       h3.innerHTML = `${tituloBase} <span class="group-total">(${groupTotal})</span>`;
     }
+  });
+}
+
+// Actualiza en tiempo real cuántos elementos hay en cada columna
+function actualizarContadoresColumnas() {
+  // Contador de PENDING
+  const pendingTitle = document.querySelector("#pending .col-header h3");
+  if (pendingTitle) {
+    const basePending =
+      pendingTitle.dataset.baseTitle || pendingTitle.textContent.trim();
+    pendingTitle.dataset.baseTitle = basePending;
+    const cantidadPending = pendingColumn.querySelectorAll(".item").length;
+    pendingTitle.innerHTML = `${basePending} <span class="col-count">(${cantidadPending})</span>`;
+  }
+
+  // Contadores de cada fase en COMPLETED
+  pmpGroups.forEach(({ id, key, label, total }) => {
+    const columna = document.getElementById(id);
+    const h3 = document.querySelector(`#${id} .title-row h3`);
+    if (!columna || !h3) return;
+
+    const tituloBase = label || h3.dataset.baseTitle || h3.textContent.trim();
+    h3.dataset.baseTitle = tituloBase;
+
+    const groupTotal =
+      total ?? pmpTasks.filter((t) => t.group === key).length;
+    const cantidadActual = columna.querySelectorAll(".item").length;
+
+    h3.innerHTML = `${tituloBase} <span class="group-total">${cantidadActual}/${groupTotal}</span>`;
   });
 }
 
@@ -74,6 +105,8 @@ function renderPendingTasks() {
     taskDiv.dataset.correctGroup = task.group;
     pendingColumn.appendChild(taskDiv);
   });
+
+  actualizarContadoresColumnas();
 }
 
 // 5. Mover elementos de una columna específica a Pending y barajarlos
@@ -95,6 +128,8 @@ function clearToPending(columnId) {
 
   const shuffledItems = shuffle(allItemsToShuffle);
   shuffledItems.forEach((item) => pendingColumn.appendChild(item));
+
+  actualizarContadoresColumnas();
   actualizarPuntuacionesTablero();
 }
 
@@ -161,6 +196,8 @@ function resetAllCompleted() {
         'Aciertos: <span class="stat-val">0%</span> | Orden: <span class="stat-val">0%</span>';
     }
   });
+
+  actualizarContadoresColumnas();
   actualizarPuntuacionesTablero();
 }
 
@@ -216,6 +253,7 @@ columnas.forEach((columna) => {
     }
     placeholder.remove();
 
+    actualizarContadoresColumnas();
     actualizarPuntuacionesTablero();
   });
 });
@@ -424,7 +462,7 @@ function evaluarProgreso() {
     // 5. Construir el HTML para el MODAL (detalles por fase)
     reporteFases += `
       <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
-          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${totalItemsEsperados})</h4>
+          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
           <div class="grupo-data-line" style="font-size: 0.9rem;">
               <span>Aciertos: <strong class="${getClaseColor(
                 pctAciertosGrupo
