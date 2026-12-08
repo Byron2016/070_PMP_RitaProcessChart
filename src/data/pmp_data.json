@@ -38,7 +38,7 @@
     { "id": "exec-01", "content": "Execute the work according to the PM plan", "group": "EXECUTING" },
     { "id": "exec-02", "content": "Produce product deliverables (product scope)", "group": "EXECUTING" },
     { "id": "exec-03", "content": "Gather work performance data", "group": "EXECUTING" },
-    { "id": "exec-04", "content": "Request changes", "group": "EXECUTING" },
+    { "id": "exec-04", "content": "Request changes ex", "group": "EXECUTING" },
     { "id": "exec-05", "content": "Implement only approved changes", "group": "EXECUTING" },
     { "id": "exec-06", "content": "Continuously improve", "group": "EXECUTING" },
     { "id": "exec-07", "content": "Follow processes", "group": "EXECUTING" },
