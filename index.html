@@ -8,11 +8,6 @@
   </head>
   <body>
     <div class="contenedor">
-      <!-- <div class="columna" id="pending">
-        <h3>PENDING</h3>
-        <div class="item" id="item-1" draggable="true">Project Charter</div>
-        <div class="item" id="item-2" draggable="true">Stakeholder Matrix</div>
-      </div> -->
       <div class="columna" id="pending">
         <div class="col-header">
           <h3>PENDING</h3>
@@ -55,6 +50,42 @@
           <div class="title-row">
             <h2>COMPLETED</h2>
             <div class="global-controls">
+              <button
+                id="toggle-group-check-btn"
+                class="btn-icon-shuffle"
+                title="Mostrar/ocultar si está en el grupo correcto"
+                aria-pressed="false"
+              >
+                <svg
+                  viewBox="0 0 512 512"
+                  width="16"
+                  height="16"
+                  fill="currentColor"
+                >
+                  <path
+                    d="M256 48a208 208 0 1 1 0 416 208 208 0 1 1 0-416zm0 464A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM175 175c-9.4 9.4-9.4 24.6 0 33.9l47 47-47 47c-9.4 9.4-9.4 24.6 0 33.9s24.6 9.4 33.9 0l47-47 47 47c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-47-47 47-47c9.4-9.4 9.4-24.6 0-33.9s-24.6-9.4-33.9 0l-47 47-47-47c-9.4-9.4-24.6-9.4-33.9 0z"
+                  />
+                </svg>
+              </button>
+
+              <button
+                id="toggle-order-check-btn"
+                class="btn-icon-shuffle"
+                title="Mostrar/ocultar si está en el orden correcto"
+                aria-pressed="false"
+              >
+                <svg
+                  viewBox="0 0 512 512"
+                  width="16"
+                  height="16"
+                  fill="currentColor"
+                >
+                  <path
+                    d="M40 96C17.9 96 0 113.9 0 136s17.9 40 40 40H472c22.1 0 40-17.9 40-40s-17.9-40-40-40H40zm0 128c-22.1 0-40 17.9-40 40s17.9 40 40 40H328c22.1 0 40-17.9 40-40s-17.9-40-40-40H40zm0 128c-22.1 0-40 17.9-40 40s17.9 40 40 40H216c22.1 0 40-17.9 40-40s-17.9-40-40-40H40z"
+                  />
+                </svg>
+              </button>
+
               <button
                 id="reset-all-btn"
                 class="btn-icon-shuffle"

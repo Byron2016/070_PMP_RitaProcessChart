@@ -2,7 +2,7 @@
  * script.js - Gestión de procesos PMP
  * Movimiento preciso con guía visual (placeholder), atajos de teclado parametrizados
  * con alias (i/a, p/s, e/d, m/f, c), retorno a PENDING (v), deshacer última acción (z),
- * scroll automático, persistencia en localStorage y limpieza.
+ * scroll automático, persistencia en localStorage, ayudas visuales de estudio y limpieza.
  */
 
 /**
@@ -14,6 +14,8 @@ const shuffleBtn = document.getElementById("shuffle-btn");
 const columnas = document.querySelectorAll(".columna");
 
 const resetAllBtn = document.getElementById("reset-all-btn");
+const toggleGroupCheckBtn = document.getElementById("toggle-group-check-btn");
+const toggleOrderCheckBtn = document.getElementById("toggle-order-check-btn");
 
 // Mapa parametrizado de teclas (y alias) hacia el ID de la columna de fase destino
 const KEY_TO_COLUMN_MAP = Object.freeze({
@@ -56,6 +58,12 @@ const STORAGE_CONFIG = Object.freeze({
   saveUndoHistory: true,
 });
 
+// Estado parametrizado de ayudas visuales de estudio (solo columnas de fase, nunca PENDING)
+const studyFeedbackState = {
+  showGroupCheck: false,
+  showOrderCheck: false,
+};
+
 // Referencia a la actividad actualmente señalada con el mouse en el tablero
 let pointedItem = null;
 
@@ -87,7 +95,143 @@ function esItemEnFase(item) {
 }
 
 // =========================================================
-// 1B. PERSISTENCIA PARAMETRIZADA EN LOCALSTORAGE
+// 1B. AYUDAS VISUALES DE ESTUDIO (GRUPO Y ORDEN EN FASES)
+// =========================================================
+
+function evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra) {
+  if (!item || !Array.isArray(secuenciaMaestra) || secuenciaMaestra.length === 0) {
+    return false;
+  }
+  const posicionEnMaestra = secuenciaMaestra.indexOf(item.id);
+  if (posicionEnMaestra === -1) return false;
+
+  if (index === 0) {
+    return posicionEnMaestra === 0;
+  }
+
+  const prevItem = item.parentElement?.querySelectorAll(".item")[index - 1];
+  if (!prevItem) return false;
+
+  const posicionAnteriorEnMaestra = secuenciaMaestra.indexOf(prevItem.id);
+  return (
+    posicionAnteriorEnMaestra !== -1 &&
+    posicionEnMaestra > posicionAnteriorEnMaestra
+  );
+}
+
+function crearBadgeEstudio(texto, esCorrecto) {
+  const span = document.createElement("span");
+  span.className = `study-badge ${esCorrecto ? "study-badge--ok" : "study-badge--bad"}`;
+  span.textContent = texto;
+  return span;
+}
+
+function actualizarBotonesEstudioVisual() {
+  if (toggleGroupCheckBtn) {
+    toggleGroupCheckBtn.classList.toggle(
+      "is-active",
+      studyFeedbackState.showGroupCheck
+    );
+    toggleGroupCheckBtn.setAttribute(
+      "aria-pressed",
+      String(studyFeedbackState.showGroupCheck)
+    );
+  }
+
+  if (toggleOrderCheckBtn) {
+    toggleOrderCheckBtn.classList.toggle(
+      "is-active",
+      studyFeedbackState.showOrderCheck
+    );
+    toggleOrderCheckBtn.setAttribute(
+      "aria-pressed",
+      String(studyFeedbackState.showOrderCheck)
+    );
+  }
+}
+
+/**
+ * Renderiza o limpia los indicadores de grupo correcto y orden correcto
+ * únicamente en las tarjetas de las columnas de fase (excluyendo PENDING).
+ * @param {Object} feedbackState
+ */
+function renderizarIndicadoresEstudio(feedbackState = studyFeedbackState) {
+  const showGroup = Boolean(feedbackState?.showGroupCheck);
+  const showOrder = Boolean(feedbackState?.showOrderCheck);
+
+  if (pendingColumn) {
+    pendingColumn
+      .querySelectorAll(".item-study-badges")
+      .forEach((badgeContainer) => badgeContainer.remove());
+  }
+
+  getPhaseColumnIds().forEach((groupId) => {
+    const col = document.getElementById(groupId);
+    if (!col) return;
+
+    const groupObj = pmpGroups.find((g) => g.id === groupId);
+    const groupKey = groupObj?.key || groupId.toUpperCase();
+    const secuenciaMaestra = pmpTasks
+      .filter((t) => t.group === groupKey)
+      .map((t) => t.id);
+
+    const items = Array.from(col.querySelectorAll(".item"));
+    items.forEach((item, index) => {
+      item.querySelectorAll(".item-study-badges").forEach((el) => el.remove());
+
+      if (!showGroup && !showOrder) return;
+
+      const container = document.createElement("div");
+      container.className = "item-study-badges";
+
+      if (showGroup) {
+        const grupoOk = item.dataset.correctGroup === groupKey;
+        container.appendChild(
+          crearBadgeEstudio(grupoOk ? "Grupo: ✓" : "Grupo: ✕", grupoOk)
+        );
+      }
+
+      if (showOrder) {
+        const ordenOk = evaluarOrdenItemEnSecuencia(
+          item,
+          index,
+          secuenciaMaestra
+        );
+        container.appendChild(
+          crearBadgeEstudio(ordenOk ? "Orden: ✓" : "Orden: ✕", ordenOk)
+        );
+      }
+
+      item.appendChild(container);
+    });
+  });
+
+  actualizarBotonesEstudioVisual();
+}
+
+function alternarAyudaEstudio(optionName, { persist = true } = {}) {
+  if (!(optionName in studyFeedbackState)) return;
+  studyFeedbackState[optionName] = !studyFeedbackState[optionName];
+  renderizarIndicadoresEstudio(studyFeedbackState);
+  if (persist) {
+    guardarEstadoTablero();
+  }
+}
+
+if (toggleGroupCheckBtn) {
+  toggleGroupCheckBtn.addEventListener("click", () =>
+    alternarAyudaEstudio("showGroupCheck")
+  );
+}
+
+if (toggleOrderCheckBtn) {
+  toggleOrderCheckBtn.addEventListener("click", () =>
+    alternarAyudaEstudio("showOrderCheck")
+  );
+}
+
+// =========================================================
+// 1C. PERSISTENCIA PARAMETRIZADA EN LOCALSTORAGE
 // =========================================================
 
 function obtenerOrdenActualColumnas() {
@@ -107,10 +251,14 @@ function guardarEstadoTablero(storageConfig = STORAGE_CONFIG) {
   try {
     const filterInputEl = document.getElementById("task-filter");
     const payload = {
-      version: 1,
+      version: 2,
       columns: obtenerOrdenActualColumnas(),
       filterText: filterInputEl ? filterInputEl.value : "",
       undoHistory: storageConfig.saveUndoHistory ? undoHistoryStack : [],
+      studyFeedback: {
+        showGroupCheck: Boolean(studyFeedbackState.showGroupCheck),
+        showOrderCheck: Boolean(studyFeedbackState.showOrderCheck),
+      },
     };
     window.localStorage.setItem(storageConfig.key, JSON.stringify(payload));
     return true;
@@ -147,7 +295,6 @@ function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
       });
     });
 
-    // Cualquier tarea nueva del JSON que no estuviera en el guardado va a PENDING
     pmpTasks.forEach((task) => {
       if (!placedIds.has(task.id) && pendingColumn) {
         const item = document.getElementById(task.id);
@@ -158,6 +305,15 @@ function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
     if (storageConfig.saveUndoHistory && Array.isArray(saved.undoHistory)) {
       undoHistoryStack = saved.undoHistory.filter(
         (entry) => entry && validIds.has(entry.itemId)
+      );
+    }
+
+    if (saved.studyFeedback && typeof saved.studyFeedback === "object") {
+      studyFeedbackState.showGroupCheck = Boolean(
+        saved.studyFeedback.showGroupCheck
+      );
+      studyFeedbackState.showOrderCheck = Boolean(
+        saved.studyFeedback.showOrderCheck
       );
     }
 
@@ -182,9 +338,7 @@ function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
 // 2. Carga inicial de datos
 async function loadPmpData() {
   try {
-    // Cambia la ruta según tu archivo real (pmp_data.json o pmp_data_test.json)
     const response = await fetch("./src/data/pmp_data.json");
-    //const response = await fetch("./data/pmp_data_test.json");
     const data = await response.json();
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
@@ -215,7 +369,6 @@ function renderGroupHeaders() {
 
 // Actualiza en tiempo real cuántos elementos hay en cada columna
 function actualizarContadoresColumnas() {
-  // Contador de PENDING
   const pendingTitle = document.querySelector("#pending .col-header h3");
   if (pendingTitle) {
     const basePending =
@@ -225,7 +378,6 @@ function actualizarContadoresColumnas() {
     pendingTitle.innerHTML = `${basePending} <span class="col-count">(${cantidadPending})</span>`;
   }
 
-  // Contadores de cada fase en COMPLETED
   pmpGroups.forEach(({ id, key, label, total }) => {
     const columna = document.getElementById(id);
     const h3 = document.querySelector(`#${id} .title-row h3`);
@@ -258,7 +410,6 @@ function renderPendingTasks({ persist = true } = {}) {
   limpiarActividadSenalada();
   limpiarHistorialDeshacer();
 
-  // Limpiar elementos de columna pending
   const pendingItems = pendingColumn.querySelectorAll(".item");
   pendingItems.forEach((item) => item.remove());
 
@@ -274,6 +425,7 @@ function renderPendingTasks({ persist = true } = {}) {
   });
 
   actualizarContadoresColumnas();
+  renderizarIndicadoresEstudio();
   if (persist) {
     guardarEstadoTablero();
   }
@@ -292,7 +444,6 @@ function clearToPending(columnId) {
   );
   const allItemsToShuffle = [...itemsToMove, ...currentPendingItems];
 
-  // Limpiar ambas columnas antes de re-insertar
   itemsToMove.forEach((item) => item.remove());
   currentPendingItems.forEach((item) => item.remove());
 
@@ -332,13 +483,11 @@ function getDragAfterElement(container, y) {
 function resetAllCompleted() {
   let itemsToReturn = [];
 
-  // Recolectamos los items de cada grupo definido en el JSON
   pmpGroups.forEach(({ id }) => {
     const col = document.getElementById(id);
     if (col) {
       const items = Array.from(col.querySelectorAll(".item"));
       itemsToReturn = [...itemsToReturn, ...items];
-      // Limpiamos visualmente la fase
       items.forEach((item) => item.remove());
     }
   });
@@ -347,18 +496,14 @@ function resetAllCompleted() {
 
   limpiarHistorialDeshacer();
 
-  // Obtenemos lo que ya esté en Pending
   const currentPending = Array.from(pendingColumn.querySelectorAll(".item"));
   const totalToShuffle = [...itemsToReturn, ...currentPending];
 
-  // Limpiamos Pending para el nuevo barajado
   currentPending.forEach((item) => item.remove());
 
-  // Mezclamos y reinsertamos en Pending
   const shuffled = shuffle(totalToShuffle);
   shuffled.forEach((item) => pendingColumn.appendChild(item));
 
-  // Reseteo visual de marcadores
   const todosLosStats = document.querySelectorAll(".stats-row");
   todosLosStats.forEach((row) => {
     if (row.id === "stats-completed") {
@@ -375,7 +520,6 @@ function resetAllCompleted() {
   guardarEstadoTablero();
 }
 
-// Asignar evento
 if (resetAllBtn) {
   resetAllBtn.addEventListener("click", resetAllCompleted);
 }
@@ -404,13 +548,6 @@ function limpiarHistorialDeshacer() {
   undoHistoryStack = [];
 }
 
-/**
- * Registra el estado previo de una actividad antes de moverla a otro contenedor/posición.
- * @param {HTMLElement} item
- * @param {HTMLElement|null} previousParent
- * @param {HTMLElement|null} previousNextSibling
- * @param {Object} historyConfig
- */
 function registrarMovimientoEnHistorial(
   item,
   previousParent,
@@ -430,12 +567,6 @@ function registrarMovimientoEnHistorial(
   }
 }
 
-/**
- * Desplaza automáticamente la columna destino y enfoca la actividad recién insertada.
- * @param {HTMLElement} item - Elemento recién movido.
- * @param {HTMLElement} targetColumn - Columna destino.
- * @param {Object} scrollOptions - Parámetros de desplazamiento.
- */
 function enfocarActividadEnColumna(
   item,
   targetColumn,
@@ -465,14 +596,6 @@ function enfocarActividadEnColumna(
   });
 }
 
-/**
- * Mueve una actividad a un contenedor destino (y opcionalmente antes de un elemento de referencia).
- * @param {HTMLElement} item - Elemento .item a mover.
- * @param {string} targetColumnId - ID de la columna destino.
- * @param {Object} scrollOptions - Opciones de desplazamiento automático.
- * @param {Object} options - Opciones adicionales (recordHistory, beforeElement).
- * @returns {boolean} True si el movimiento se realizó.
- */
 function moverActividadAColumna(
   item,
   targetColumnId,
@@ -513,11 +636,6 @@ function moverActividadAColumna(
   return true;
 }
 
-/**
- * Deshace la última actividad movida restaurándola a su columna y posición anteriores.
- * @param {Object} scrollOptions
- * @returns {boolean} True si se deshizo una acción.
- */
 function deshacerUltimaActividad(scrollOptions = AUTO_SCROLL_CONFIG) {
   while (undoHistoryStack.length > 0) {
     const lastEntry = undoHistoryStack.pop();
@@ -544,16 +662,6 @@ function deshacerUltimaActividad(scrollOptions = AUTO_SCROLL_CONFIG) {
   return false;
 }
 
-/**
- * Resuelve la columna destino según la tecla presionada y la ubicación actual de la actividad.
- * - Si la actividad está en una fase y la tecla pertenece a `returnKeys` (v), retorna a `pending`.
- * - En cualquier otro caso válido del mapa `keyMap` (i/a, p/s, e/d, m/f, c), mueve a la columna correspondiente.
- * @param {HTMLElement} item
- * @param {string} normalizedKey
- * @param {Record<string, string>} keyMap
- * @param {string[]} returnKeys
- * @returns {string|null} ID de columna destino o null si no aplica.
- */
 function resolverDestinoPorTecla(
   item,
   normalizedKey,
@@ -573,14 +681,6 @@ function resolverDestinoPorTecla(
   return keyMap[normalizedKey] || null;
 }
 
-/**
- * Maneja la pulsación de teclas de acceso rápido para mover o deshacer la última actividad.
- * @param {KeyboardEvent} event
- * @param {Record<string, string>} keyMap
- * @param {Object} scrollOptions
- * @param {string[]} returnKeys
- * @param {string} undoKey
- */
 function manejarAtajoTecladoGrupo(
   event,
   keyMap = KEY_TO_COLUMN_MAP,
@@ -628,7 +728,6 @@ function manejarAtajoTecladoGrupo(
   moverActividadAColumna(pointedItem, targetColumnId, scrollOptions);
 }
 
-// Registrar señalización con mouse en PENDING y en todas las columnas de fase
 const columnasObservables = [
   pendingColumn,
   ...getPhaseColumnIds().map((id) => document.getElementById(id)),
@@ -663,7 +762,6 @@ document.addEventListener("keydown", (e) =>
 // 7. EVENTOS DE DRAG & DROP
 // =========================================================
 
-// Inicio del arrastre (Delegación a nivel documento para mayor estabilidad)
 document.addEventListener("dragstart", (e) => {
   if (e.target.classList.contains("item")) {
     limpiarActividadSenalada();
@@ -673,7 +771,6 @@ document.addEventListener("dragstart", (e) => {
   }
 });
 
-// Durante el arrastre sobre las columnas
 columnas.forEach((columna) => {
   columna.addEventListener("dragover", (e) => {
     e.preventDefault();
@@ -709,7 +806,6 @@ columnas.forEach((columna) => {
           ? placeholder.nextElementSibling
           : null;
 
-      // Insertar la tarjeta exactamente donde el placeholder marcó el espacio
       targetColumn.insertBefore(tarjeta, placeholder);
       placeholder.remove();
 
@@ -728,9 +824,8 @@ columnas.forEach((columna) => {
   });
 });
 
-// Function to update evaluations
 function actualizarPuntuacionesTablero() {
-  let aciertosGlobalesTotal = 0; // Para el cálculo global
+  let aciertosGlobalesTotal = 0;
 
   const getClaseColor = (valor) => {
     const num = parseFloat(valor);
@@ -755,32 +850,17 @@ function actualizarPuntuacionesTablero() {
       (item) => item.dataset.correctGroup === grupoCorrecto
     ).length;
 
-    aciertosGlobalesTotal += correctosEnFase; // Sumar al total global
+    aciertosGlobalesTotal += correctosEnFase;
 
     const pctAciertos =
       totalItemsEsperados > 0
         ? ((correctosEnFase / totalItemsEsperados) * 100).toFixed(1)
         : "0.0";
 
-    // Lógica de Orden
     let puntosOrden = 0;
     itemsEnColumna.forEach((item, index) => {
-      const idActual = item.id;
-      const posicionEnMaestra = secuenciaMaestra.indexOf(idActual);
-      if (posicionEnMaestra !== -1) {
-        if (index === 0) {
-          if (posicionEnMaestra === 0) puntosOrden++;
-        } else {
-          const idAnterior = itemsEnColumna[index - 1].id;
-          const posicionAnteriorEnMaestra =
-            secuenciaMaestra.indexOf(idAnterior);
-          if (
-            posicionAnteriorEnMaestra !== -1 &&
-            posicionEnMaestra > posicionAnteriorEnMaestra
-          ) {
-            puntosOrden++;
-          }
-        }
+      if (evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra)) {
+        puntosOrden++;
       }
     });
 
@@ -802,7 +882,6 @@ function actualizarPuntuacionesTablero() {
     }
   });
 
-  // --- LÓGICA PARA LA BARRA COMPLETED ---
   const totalTareas = pmpTasks.length;
   const tasksInPending = pendingColumn.querySelectorAll(".item").length;
   const pctPending =
@@ -821,9 +900,10 @@ function actualizarPuntuacionesTablero() {
       )}">${pctGlobal}%</span>
     `;
   }
+
+  renderizarIndicadoresEstudio();
 }
 
-// Limpiar estados al soltar (sea donde sea)
 document.addEventListener("dragend", (e) => {
   if (e.target.classList.contains("item")) {
     e.target.classList.remove("dragging");
@@ -832,7 +912,6 @@ document.addEventListener("dragend", (e) => {
   columnas.forEach((col) => col.classList.remove("columna-hover"));
 });
 
-// Inicialización
 shuffleBtn.addEventListener("click", () => renderPendingTasks({ persist: true }));
 document.addEventListener("DOMContentLoaded", loadPmpData);
 
@@ -842,7 +921,6 @@ const modal = document.getElementById("modal-evaluacion");
 const closeModal = document.querySelector(".close-modal");
 const resultadosLista = document.getElementById("resultados-lista");
 
-// Función para abrir el modal y calcular datos
 function evaluarProgreso() {
   const totalTareas = pmpTasks.length;
   const tasksInPending = pendingColumn.querySelectorAll(".item").length;
@@ -852,12 +930,11 @@ function evaluarProgreso() {
   let aciertosGlobalesTotal = 0;
   let reporteFases = "";
 
-  // Función auxiliar interna para determinar el color según el porcentaje
   const getClaseColor = (valor) => {
     const num = parseFloat(valor);
-    if (num < 50) return "stat-low"; // Rojo
-    if (num < 85) return "stat-medium"; // Naranja
-    return "stat-high"; // Verde
+    if (num < 50) return "stat-low";
+    if (num < 85) return "stat-medium";
+    return "stat-high";
   };
 
   pmpGroups.forEach(({ id, key, label, total }) => {
@@ -868,14 +945,12 @@ function evaluarProgreso() {
     const grupoCorrecto = key;
     const tituloGrupo = label || key;
 
-    // 1. Obtener la secuencia correcta del JSON para esta fase
     const secuenciaMaestra = pmpTasks
       .filter((t) => t.group === grupoCorrecto)
       .map((t) => t.id);
 
     const totalItemsEsperados = total ?? secuenciaMaestra.length;
 
-    // 2. Calcular Aciertos (¿Está la tarea en la columna correcta?)
     const correctosEnFase = itemsEnColumna.filter(
       (item) => item.dataset.correctGroup === grupoCorrecto
     ).length;
@@ -886,28 +961,10 @@ function evaluarProgreso() {
         ? ((correctosEnFase / totalItemsEsperados) * 100).toFixed(1)
         : "0.0";
 
-    // 3. Calcular Orden Relativo
     let puntosOrden = 0;
     itemsEnColumna.forEach((item, index) => {
-      const idActual = item.id;
-      const posicionEnMaestra = secuenciaMaestra.indexOf(idActual);
-
-      if (posicionEnMaestra !== -1) {
-        if (index === 0) {
-          // Si es el primero de la columna, debe ser el primero de la lista maestra
-          if (posicionEnMaestra === 0) puntosOrden++;
-        } else {
-          // Si no es el primero, el anterior en el DOM debe estar antes en la lista maestra
-          const idAnterior = itemsEnColumna[index - 1].id;
-          const posicionAnteriorEnMaestra =
-            secuenciaMaestra.indexOf(idAnterior);
-          if (
-            posicionAnteriorEnMaestra !== -1 &&
-            posicionEnMaestra > posicionAnteriorEnMaestra
-          ) {
-            puntosOrden++;
-          }
-        }
+      if (evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra)) {
+        puntosOrden++;
       }
     });
 
@@ -916,7 +973,6 @@ function evaluarProgreso() {
         ? ((puntosOrden / itemsEnColumna.length) * 100).toFixed(1)
         : "0.0";
 
-    // 4. Actualizar las estadísticas visuales en el TABLERO (columnas)
     const statsFase = document.getElementById(`stats-${id}`);
     if (statsFase) {
       statsFase.innerHTML = `
@@ -929,7 +985,6 @@ function evaluarProgreso() {
       `;
     }
 
-    // 5. Construir el HTML para el MODAL (detalles por fase)
     reporteFases += `
       <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
           <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
@@ -945,13 +1000,11 @@ function evaluarProgreso() {
       </div>`;
   });
 
-  // --- CÁLCULO Y RENDERIZADO DEL RESUMEN GLOBAL EN EL MODAL ---
   const pctGlobal =
     totalTareas > 0
       ? ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1)
       : "0.0";
 
-  // Actualizar la barra superior de "COMPLETED" en la pantalla principal
   const statsGlobal = document.getElementById("stats-completed");
   if (statsGlobal) {
     statsGlobal.innerHTML = `
@@ -962,7 +1015,6 @@ function evaluarProgreso() {
     `;
   }
 
-  // Crear el HTML del encabezado del modal con los totales
   const resumenGlobalHTML = `
     <div class="resultado-global-modal" style="background: #f4f5f7; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
         <p style="margin: 0; font-weight: bold; color: #5e6c84; text-transform: uppercase; font-size: 0.75rem;">Resumen General</p>
@@ -975,12 +1027,10 @@ function evaluarProgreso() {
     </div>
   `;
 
-  // Inyectar todo en el modal y mostrarlo
   resultadosLista.innerHTML = resumenGlobalHTML + reporteFases;
   modal.style.display = "block";
 }
 
-// Eventos del Modal
 evaluateBtn.addEventListener("click", evaluarProgreso);
 closeModal.addEventListener("click", () => (modal.style.display = "none"));
 window.addEventListener("click", (e) => {
@@ -993,15 +1043,12 @@ const clearFilterBtn = document.getElementById("clear-filter");
 
 filterInput.addEventListener("input", function () {
   const searchTerm = filterInput.value.toLowerCase();
-  // Buscamos solo los items que están dentro de la columna PENDING
   const pendingItems = pendingColumn.querySelectorAll(".item");
 
-  // Mostrar u ocultar el botón de limpiar
   clearFilterBtn.style.display = searchTerm.length > 0 ? "block" : "none";
 
   pendingItems.forEach((item) => {
     const text = item.textContent.toLowerCase();
-    // Si el texto de la tarea incluye lo que escribimos, la mostramos; si no, la ocultamos
     if (text.includes(searchTerm)) {
       item.style.display = "block";
     } else {
@@ -1012,17 +1059,15 @@ filterInput.addEventListener("input", function () {
   guardarEstadoTablero();
 });
 
-// Lógica para el botón de limpiar
 clearFilterBtn.addEventListener("click", function () {
-  filterInput.value = ""; // Limpiar texto
-  this.style.display = "none"; // Ocultar el botón X
+  filterInput.value = "";
+  this.style.display = "none";
 
-  // Mostrar todas las tareas de nuevo
   const pendingItems = pendingColumn.querySelectorAll(".item");
   pendingItems.forEach((item) => {
     item.style.display = "block";
   });
 
   guardarEstadoTablero();
-  filterInput.focus(); // Devolver el foco al input
+  filterInput.focus();
 });

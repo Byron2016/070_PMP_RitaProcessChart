@@ -75,7 +75,7 @@ body {
 
 /* Ajuste del H3 para que no tenga márgenes que rompan la alineación */
 .col-header h3 {
-  /* se tendría que eliminar */
+/* se tendría que eliminar */
   margin: 0;
   font-size: 0.75rem;
   color: #5e6c84;
@@ -102,7 +102,7 @@ body {
 /* Contenedor de botones grupales */
 .global-controls {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
 }
 
@@ -163,8 +163,12 @@ body {
   color: #5e6c84;
   cursor: pointer;
   font-size: 1rem;
-  transition: color 0.2s, transform 0.2s;
+  transition: color 0.2s, transform 0.2s, background-color 0.2s;
   padding: 5px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .btn-icon-shuffle:hover {
@@ -174,6 +178,17 @@ body {
 
 .btn-icon-shuffle:active {
   transform: scale(0.9);
+}
+
+/* Estado activo de botones toggle de estudio */
+.btn-icon-shuffle.is-active {
+  color: #0052cc;
+  background-color: rgba(0, 82, 204, 0.15);
+}
+
+.btn-icon-shuffle.is-active:hover {
+  transform: none;
+  background-color: rgba(0, 82, 204, 0.22);
 }
 
 .btn-clear-column {
@@ -248,7 +263,6 @@ body {
   font-size: 0.75rem;
   color: #5e6c84;
   text-transform: uppercase;
-  /* margin: 0 0 15px 0; */
   margin: 0;
   letter-spacing: 0.5px;
   text-align: left;
@@ -348,7 +362,7 @@ body {
   font-size: 0.9rem;
   color: #172b4d;
   border-left: 4px solid #4a90e2; /* Detalle de color lateral */
-  transition: transform 0.1s, box-shadow 0.1s;
+  transition: transform 0.2s ease, box-shadow 0.1s;
   flex-shrink: 0;
 }
 
@@ -366,8 +380,8 @@ body {
   transform: scale(0.95);
 }
 
-/* Resaltado visual para actividad señalada con el mouse en PENDING */
-.item.pointed-pending {
+/* Resaltado visual para actividad señalada con el mouse */
+.item.pointed-item {
   outline: 2px solid #0052cc;
   background-color: #eef4ff;
 }
@@ -388,8 +402,36 @@ body {
   }
 }
 
+/* Badges de estudio dentro de tarjetas en columnas de fase (nunca en PENDING) */
+.item-study-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.study-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.study-badge--ok {
+  background-color: #e3fcef;
+  color: #006644;
+  border: 1px solid #abf5d1;
+}
+
+.study-badge--bad {
+  background-color: #ffebe6;
+  color: #bf2600;
+  border: 1px solid #ffbdad;
+}
+
 /* =========================================
-   5. COLORES POR FASE (OPCIONAL)
+   5. COLORES POR FASE
    ========================================= */
 #initiating {
   border-top: 5px solid #ffab00;
@@ -404,11 +446,7 @@ body {
   border-top: 5px solid #ff5630;
 } /* Naranja/Rojo */
 #closing {
-  border-top: 5px solid #6554c0;
-} /* Morado */
-
-.item {
-  transition: transform 0.2s ease;
+  border-top: 5px solid #6554c0; /* Morado */
 }
 
 .dragging {
@@ -489,7 +527,7 @@ body {
   }
 }
 
-/* FILTER  */
+/* FILTER */
 .filter-container {
   position: relative; /* Para posicionar el botón dentro */
   margin-bottom: 15px;
