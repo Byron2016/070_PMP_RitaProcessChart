@@ -2,13 +2,12 @@
  * script.js - Gestión de procesos PMP
  * Movimiento preciso con guía visual (placeholder), atajos de teclado parametrizados
  * con alias (i/a, p/s, e/d, m/f, c), retorno a PENDING (v), deshacer última acción (z),
- * scroll automático y limpieza.
+ * scroll automático, persistencia en localStorage y limpieza.
  */
 
 /**
  * Si en algún momento quieres ajustar la velocidad del scroll o desactivarlo sin tocar la lógica, solo modifica las propiedades del objeto AUTO_SCROLL_CONFIG al inicio del archivo (enabled, behavior, highlightDurationMs).
  */
-
 
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
@@ -50,6 +49,13 @@ const AUTO_SCROLL_CONFIG = Object.freeze({
   highlightDurationMs: 900,
 });
 
+// Configuración parametrizada de persistencia en localStorage
+const STORAGE_CONFIG = Object.freeze({
+  enabled: true,
+  key: "pmp_rita_process_chart_state_v1",
+  saveUndoHistory: true,
+});
+
 // Referencia a la actividad actualmente señalada con el mouse en el tablero
 let pointedItem = null;
 
@@ -80,6 +86,99 @@ function esItemEnFase(item) {
   });
 }
 
+// =========================================================
+// 1B. PERSISTENCIA PARAMETRIZADA EN LOCALSTORAGE
+// =========================================================
+
+function obtenerOrdenActualColumnas() {
+  const columnIds = ["pending", ...getPhaseColumnIds()];
+  return columnIds.reduce((acc, colId) => {
+    const col = document.getElementById(colId);
+    acc[colId] = col
+      ? Array.from(col.querySelectorAll(".item")).map((item) => item.id)
+      : [];
+    return acc;
+  }, {});
+}
+
+function guardarEstadoTablero(storageConfig = STORAGE_CONFIG) {
+  if (!storageConfig?.enabled) return false;
+
+  try {
+    const filterInputEl = document.getElementById("task-filter");
+    const payload = {
+      version: 1,
+      columns: obtenerOrdenActualColumnas(),
+      filterText: filterInputEl ? filterInputEl.value : "",
+      undoHistory: storageConfig.saveUndoHistory ? undoHistoryStack : [],
+    };
+    window.localStorage.setItem(storageConfig.key, JSON.stringify(payload));
+    return true;
+  } catch (error) {
+    console.warn("No se pudo guardar el estado en localStorage:", error);
+    return false;
+  }
+}
+
+function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
+  if (!storageConfig?.enabled) return false;
+
+  try {
+    const raw = window.localStorage.getItem(storageConfig.key);
+    if (!raw) return false;
+
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object" || !saved.columns) return false;
+
+    const validIds = new Set(pmpTasks.map((t) => t.id));
+    const placedIds = new Set();
+
+    Object.entries(saved.columns).forEach(([colId, ids]) => {
+      const col = document.getElementById(colId);
+      if (!col || !Array.isArray(ids)) return;
+
+      ids.forEach((id) => {
+        if (!validIds.has(id) || placedIds.has(id)) return;
+        const item = document.getElementById(id);
+        if (item) {
+          col.appendChild(item);
+          placedIds.add(id);
+        }
+      });
+    });
+
+    // Cualquier tarea nueva del JSON que no estuviera en el guardado va a PENDING
+    pmpTasks.forEach((task) => {
+      if (!placedIds.has(task.id) && pendingColumn) {
+        const item = document.getElementById(task.id);
+        if (item) pendingColumn.appendChild(item);
+      }
+    });
+
+    if (storageConfig.saveUndoHistory && Array.isArray(saved.undoHistory)) {
+      undoHistoryStack = saved.undoHistory.filter(
+        (entry) => entry && validIds.has(entry.itemId)
+      );
+    }
+
+    const filterInputEl = document.getElementById("task-filter");
+    const clearFilterBtnEl = document.getElementById("clear-filter");
+    if (filterInputEl && typeof saved.filterText === "string") {
+      filterInputEl.value = saved.filterText;
+      if (clearFilterBtnEl) {
+        clearFilterBtnEl.style.display =
+          saved.filterText.length > 0 ? "block" : "none";
+      }
+      filterInputEl.dispatchEvent(new Event("input"));
+    }
+
+    return true;
+  } catch (error) {
+    console.warn("No se pudo restaurar el estado desde localStorage:", error);
+    return false;
+  }
+}
+
 // 2. Carga inicial de datos
 async function loadPmpData() {
   try {
@@ -90,7 +189,8 @@ async function loadPmpData() {
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
     renderGroupHeaders();
-    renderPendingTasks();
+    renderPendingTasks({ persist: false });
+    restaurarEstadoTablero();
     actualizarContadoresColumnas();
     actualizarPuntuacionesTablero();
   } catch (error) {
@@ -152,7 +252,7 @@ function shuffle(array) {
 }
 
 // 4. Renderizar tareas y limpiar todo el tablero
-function renderPendingTasks() {
+function renderPendingTasks({ persist = true } = {}) {
   if (pmpTasks.length === 0) return;
 
   limpiarActividadSenalada();
@@ -174,6 +274,9 @@ function renderPendingTasks() {
   });
 
   actualizarContadoresColumnas();
+  if (persist) {
+    guardarEstadoTablero();
+  }
 }
 
 // 5. Mover elementos de una columna específica a Pending y barajarlos
@@ -198,6 +301,7 @@ function clearToPending(columnId) {
 
   actualizarContadoresColumnas();
   actualizarPuntuacionesTablero();
+  guardarEstadoTablero();
 }
 
 // 6. Cálculo de posición para inserción entre elementos
@@ -268,6 +372,7 @@ function resetAllCompleted() {
 
   actualizarContadoresColumnas();
   actualizarPuntuacionesTablero();
+  guardarEstadoTablero();
 }
 
 // Asignar evento
@@ -403,6 +508,7 @@ function moverActividadAColumna(
   actualizarContadoresColumnas();
   actualizarPuntuacionesTablero();
   enfocarActividadEnColumna(item, targetColumn, scrollOptions);
+  guardarEstadoTablero();
 
   return true;
 }
@@ -727,7 +833,7 @@ document.addEventListener("dragend", (e) => {
 });
 
 // Inicialización
-shuffleBtn.addEventListener("click", renderPendingTasks);
+shuffleBtn.addEventListener("click", () => renderPendingTasks({ persist: true }));
 document.addEventListener("DOMContentLoaded", loadPmpData);
 
 // Evaluate
@@ -902,6 +1008,8 @@ filterInput.addEventListener("input", function () {
       item.style.display = "none";
     }
   });
+
+  guardarEstadoTablero();
 });
 
 // Lógica para el botón de limpiar
@@ -915,5 +1023,6 @@ clearFilterBtn.addEventListener("click", function () {
     item.style.display = "block";
   });
 
+  guardarEstadoTablero();
   filterInput.focus(); // Devolver el foco al input
 });
