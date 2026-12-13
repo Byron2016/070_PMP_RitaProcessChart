@@ -366,6 +366,28 @@ body {
   transform: scale(0.95);
 }
 
+/* Resaltado visual para actividad señalada con el mouse en PENDING */
+.item.pointed-pending {
+  outline: 2px solid #0052cc;
+  background-color: #eef4ff;
+}
+
+/* Destello breve al aterrizar en la columna destino */
+.item.item-just-moved {
+  animation: highlightMovedItem 0.9s ease-out;
+}
+
+@keyframes highlightMovedItem {
+  0% {
+    background-color: #d2e4ff;
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: #ffffff;
+    transform: scale(1);
+  }
+}
+
 /* =========================================
    5. COLORES POR FASE (OPCIONAL)
    ========================================= */

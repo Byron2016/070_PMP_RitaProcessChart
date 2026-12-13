@@ -1,7 +1,14 @@
 /**
  * script.js - Gestión de procesos PMP
- * Movimiento preciso con guía visual (placeholder) y limpieza por columnas.
+ * Movimiento preciso con guía visual (placeholder), atajos de teclado parametrizados
+ * con alias (i/a, p/s, e/d, m/f, c), retorno a PENDING (v), deshacer última acción (z),
+ * scroll automático y limpieza.
  */
+
+/**
+ * Si en algún momento quieres ajustar la velocidad del scroll o desactivarlo sin tocar la lógica, solo modifica las propiedades del objeto AUTO_SCROLL_CONFIG al inicio del archivo (enabled, behavior, highlightDurationMs).
+ */
+
 
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
@@ -9,12 +16,69 @@ const columnas = document.querySelectorAll(".columna");
 
 const resetAllBtn = document.getElementById("reset-all-btn");
 
+// Mapa parametrizado de teclas (y alias) hacia el ID de la columna de fase destino
+const KEY_TO_COLUMN_MAP = Object.freeze({
+  i: "initiating",
+  a: "initiating",
+  p: "planning",
+  s: "planning",
+  e: "executing",
+  d: "executing",
+  m: "monitoring",
+  f: "monitoring",
+  c: "closing",
+});
+
+// Teclas parametrizadas para retornar una actividad desde una fase hacia PENDING
+const RETURN_TO_PENDING_KEYS = Object.freeze(["v"]);
+
+// Tecla parametrizada para deshacer la última actividad movida
+const UNDO_LAST_ACTION_KEY = "z";
+
+// Configuración parametrizada del historial de deshacer
+const UNDO_HISTORY_CONFIG = Object.freeze({
+  enabled: true,
+  maxSteps: 100,
+});
+
+// Configuración parametrizada del desplazamiento automático al mover con teclado
+const AUTO_SCROLL_CONFIG = Object.freeze({
+  enabled: true,
+  behavior: "smooth",
+  block: "nearest",
+  inline: "nearest",
+  highlightDurationMs: 900,
+});
+
+// Referencia a la actividad actualmente señalada con el mouse en el tablero
+let pointedItem = null;
+
+// Pila de acciones para deshacer movimientos de actividades
+let undoHistoryStack = [];
+
 // 1. Crear el marcador visual (Placeholder)
 const placeholder = document.createElement("div");
 placeholder.className = "placeholder";
 
 let pmpTasks = [];
 let pmpGroups = [];
+
+// Devuelve los IDs de las columnas de fase (desde el JSON o por defecto)
+function getPhaseColumnIds() {
+  if (Array.isArray(pmpGroups) && pmpGroups.length > 0) {
+    return pmpGroups.map((g) => g.id);
+  }
+  return ["initiating", "planning", "executing", "monitoring", "closing"];
+}
+
+// Indica si un elemento pertenece a alguna columna de fase
+function esItemEnFase(item) {
+  if (!item) return false;
+  return getPhaseColumnIds().some((groupId) => {
+    const col = document.getElementById(groupId);
+    return col && col.contains(item);
+  });
+}
 
 // 2. Carga inicial de datos
 async function loadPmpData() {
@@ -90,6 +154,9 @@ function shuffle(array) {
 // 4. Renderizar tareas y limpiar todo el tablero
 function renderPendingTasks() {
   if (pmpTasks.length === 0) return;
+
+  limpiarActividadSenalada();
+  limpiarHistorialDeshacer();
 
   // Limpiar elementos de columna pending
   const pendingItems = pendingColumn.querySelectorAll(".item");
@@ -174,6 +241,8 @@ function resetAllCompleted() {
 
   if (itemsToReturn.length === 0) return;
 
+  limpiarHistorialDeshacer();
+
   // Obtenemos lo que ya esté en Pending
   const currentPending = Array.from(pendingColumn.querySelectorAll(".item"));
   const totalToShuffle = [...itemsToReturn, ...currentPending];
@@ -207,12 +276,291 @@ if (resetAllBtn) {
 }
 
 // =========================================================
+// 6B. MOVIMIENTO PARAMETRIZADO, DESHACER (z) Y SCROLL AUTOMÁTICO
+// =========================================================
+
+function limpiarActividadSenalada() {
+  if (pointedItem) {
+    pointedItem.classList.remove("pointed-item");
+    pointedItem = null;
+  }
+}
+
+function establecerActividadSenalada(item) {
+  if (pointedItem === item) return;
+  limpiarActividadSenalada();
+  if (item && item.classList.contains("item")) {
+    pointedItem = item;
+    pointedItem.classList.add("pointed-item");
+  }
+}
+
+function limpiarHistorialDeshacer() {
+  undoHistoryStack = [];
+}
+
+/**
+ * Registra el estado previo de una actividad antes de moverla a otro contenedor/posición.
+ * @param {HTMLElement} item
+ * @param {HTMLElement|null} previousParent
+ * @param {HTMLElement|null} previousNextSibling
+ * @param {Object} historyConfig
+ */
+function registrarMovimientoEnHistorial(
+  item,
+  previousParent,
+  previousNextSibling,
+  historyConfig = UNDO_HISTORY_CONFIG
+) {
+  if (!historyConfig?.enabled || !item || !previousParent) return;
+
+  undoHistoryStack.push({
+    itemId: item.id,
+    previousParentId: previousParent.id,
+    previousNextSiblingId: previousNextSibling?.id || null,
+  });
+
+  if (undoHistoryStack.length > historyConfig.maxSteps) {
+    undoHistoryStack.shift();
+  }
+}
+
+/**
+ * Desplaza automáticamente la columna destino y enfoca la actividad recién insertada.
+ * @param {HTMLElement} item - Elemento recién movido.
+ * @param {HTMLElement} targetColumn - Columna destino.
+ * @param {Object} scrollOptions - Parámetros de desplazamiento.
+ */
+function enfocarActividadEnColumna(
+  item,
+  targetColumn,
+  scrollOptions = AUTO_SCROLL_CONFIG
+) {
+  if (!scrollOptions?.enabled || !item || !targetColumn) return;
+
+  requestAnimationFrame(() => {
+    targetColumn.scrollTo({
+      top: targetColumn.scrollHeight,
+      behavior: scrollOptions.behavior,
+    });
+
+    item.scrollIntoView({
+      behavior: scrollOptions.behavior,
+      block: scrollOptions.block,
+      inline: scrollOptions.inline,
+    });
+
+    item.classList.remove("item-just-moved");
+    void item.offsetWidth;
+    item.classList.add("item-just-moved");
+
+    setTimeout(() => {
+      item.classList.remove("item-just-moved");
+    }, scrollOptions.highlightDurationMs);
+  });
+}
+
+/**
+ * Mueve una actividad a un contenedor destino (y opcionalmente antes de un elemento de referencia).
+ * @param {HTMLElement} item - Elemento .item a mover.
+ * @param {string} targetColumnId - ID de la columna destino.
+ * @param {Object} scrollOptions - Opciones de desplazamiento automático.
+ * @param {Object} options - Opciones adicionales (recordHistory, beforeElement).
+ * @returns {boolean} True si el movimiento se realizó.
+ */
+function moverActividadAColumna(
+  item,
+  targetColumnId,
+  scrollOptions = AUTO_SCROLL_CONFIG,
+  options = {}
+) {
+  const targetColumn = document.getElementById(targetColumnId);
+  if (!item || !targetColumn) return false;
+
+  const { recordHistory = true, beforeElement = null } = options;
+  const previousParent = item.parentElement;
+  const previousNextSibling = item.nextElementSibling;
+
+  if (pointedItem === item) {
+    limpiarActividadSenalada();
+  }
+
+  item.classList.remove("dragging", "pointed-item");
+
+  if (beforeElement && beforeElement.parentNode === targetColumn) {
+    targetColumn.insertBefore(item, beforeElement);
+  } else {
+    targetColumn.appendChild(item);
+  }
+
+  const movedToDifferentSpot =
+    previousParent !== targetColumn || item.nextElementSibling !== previousNextSibling;
+
+  if (recordHistory && movedToDifferentSpot) {
+    registrarMovimientoEnHistorial(item, previousParent, previousNextSibling);
+  }
+
+  actualizarContadoresColumnas();
+  actualizarPuntuacionesTablero();
+  enfocarActividadEnColumna(item, targetColumn, scrollOptions);
+
+  return true;
+}
+
+/**
+ * Deshace la última actividad movida restaurándola a su columna y posición anteriores.
+ * @param {Object} scrollOptions
+ * @returns {boolean} True si se deshizo una acción.
+ */
+function deshacerUltimaActividad(scrollOptions = AUTO_SCROLL_CONFIG) {
+  while (undoHistoryStack.length > 0) {
+    const lastEntry = undoHistoryStack.pop();
+    const item = document.getElementById(lastEntry.itemId);
+    const previousParent = document.getElementById(lastEntry.previousParentId);
+
+    if (!item || !previousParent) continue;
+
+    const referenceNode = lastEntry.previousNextSiblingId
+      ? document.getElementById(lastEntry.previousNextSiblingId)
+      : null;
+
+    const validBeforeElement =
+      referenceNode && referenceNode.parentNode === previousParent
+        ? referenceNode
+        : null;
+
+    return moverActividadAColumna(item, previousParent.id, scrollOptions, {
+      recordHistory: false,
+      beforeElement: validBeforeElement,
+    });
+  }
+
+  return false;
+}
+
+/**
+ * Resuelve la columna destino según la tecla presionada y la ubicación actual de la actividad.
+ * - Si la actividad está en una fase y la tecla pertenece a `returnKeys` (v), retorna a `pending`.
+ * - En cualquier otro caso válido del mapa `keyMap` (i/a, p/s, e/d, m/f, c), mueve a la columna correspondiente.
+ * @param {HTMLElement} item
+ * @param {string} normalizedKey
+ * @param {Record<string, string>} keyMap
+ * @param {string[]} returnKeys
+ * @returns {string|null} ID de columna destino o null si no aplica.
+ */
+function resolverDestinoPorTecla(
+  item,
+  normalizedKey,
+  keyMap = KEY_TO_COLUMN_MAP,
+  returnKeys = RETURN_TO_PENDING_KEYS
+) {
+  if (!item) return null;
+
+  const normalizedReturnKeys = Array.isArray(returnKeys)
+    ? returnKeys.map((k) => String(k).toLowerCase())
+    : [];
+
+  if (normalizedReturnKeys.includes(normalizedKey) && esItemEnFase(item)) {
+    return "pending";
+  }
+
+  return keyMap[normalizedKey] || null;
+}
+
+/**
+ * Maneja la pulsación de teclas de acceso rápido para mover o deshacer la última actividad.
+ * @param {KeyboardEvent} event
+ * @param {Record<string, string>} keyMap
+ * @param {Object} scrollOptions
+ * @param {string[]} returnKeys
+ * @param {string} undoKey
+ */
+function manejarAtajoTecladoGrupo(
+  event,
+  keyMap = KEY_TO_COLUMN_MAP,
+  scrollOptions = AUTO_SCROLL_CONFIG,
+  returnKeys = RETURN_TO_PENDING_KEYS,
+  undoKey = UNDO_LAST_ACTION_KEY
+) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+  const activeTag = document.activeElement?.tagName;
+  if (
+    activeTag === "INPUT" ||
+    activeTag === "TEXTAREA" ||
+    document.activeElement?.isContentEditable
+  ) {
+    return;
+  }
+
+  const normalizedKey = (event.key || "").toLowerCase();
+
+  if (normalizedKey === String(undoKey).toLowerCase()) {
+    if (deshacerUltimaActividad(scrollOptions)) {
+      event.preventDefault();
+    }
+    return;
+  }
+
+  if (
+    !pointedItem ||
+    !document.body.contains(pointedItem) ||
+    pointedItem.style.display === "none"
+  ) {
+    return;
+  }
+
+  const targetColumnId = resolverDestinoPorTecla(
+    pointedItem,
+    normalizedKey,
+    keyMap,
+    returnKeys
+  );
+  if (!targetColumnId) return;
+
+  event.preventDefault();
+  moverActividadAColumna(pointedItem, targetColumnId, scrollOptions);
+}
+
+// Registrar señalización con mouse en PENDING y en todas las columnas de fase
+const columnasObservables = [
+  pendingColumn,
+  ...getPhaseColumnIds().map((id) => document.getElementById(id)),
+].filter(Boolean);
+
+columnasObservables.forEach((col) => {
+  col.addEventListener("mouseover", (e) => {
+    const item = e.target.closest(".item");
+    if (item && col.contains(item)) {
+      establecerActividadSenalada(item);
+    }
+  });
+
+  col.addEventListener("mouseleave", (e) => {
+    if (pointedItem && col.contains(pointedItem) && !col.contains(e.relatedTarget)) {
+      limpiarActividadSenalada();
+    }
+  });
+});
+
+document.addEventListener("keydown", (e) =>
+  manejarAtajoTecladoGrupo(
+    e,
+    KEY_TO_COLUMN_MAP,
+    AUTO_SCROLL_CONFIG,
+    RETURN_TO_PENDING_KEYS,
+    UNDO_LAST_ACTION_KEY
+  )
+);
+
+// =========================================================
 // 7. EVENTOS DE DRAG & DROP
 // =========================================================
 
 // Inicio del arrastre (Delegación a nivel documento para mayor estabilidad)
 document.addEventListener("dragstart", (e) => {
   if (e.target.classList.contains("item")) {
+    limpiarActividadSenalada();
     e.dataTransfer.setData("text/plain", e.target.id);
     e.target.classList.add("dragging");
     e.dataTransfer.dropEffect = "move";
@@ -248,8 +596,24 @@ columnas.forEach((columna) => {
     const tarjeta = document.getElementById(id);
 
     if (tarjeta && placeholder.parentNode) {
+      const targetColumn = placeholder.parentNode;
+      const beforeElement =
+        placeholder.nextElementSibling &&
+        placeholder.nextElementSibling.classList.contains("item")
+          ? placeholder.nextElementSibling
+          : null;
+
       // Insertar la tarjeta exactamente donde el placeholder marcó el espacio
-      placeholder.parentNode.insertBefore(tarjeta, placeholder);
+      targetColumn.insertBefore(tarjeta, placeholder);
+      placeholder.remove();
+
+      moverActividadAColumna(
+        tarjeta,
+        targetColumn.id,
+        { ...AUTO_SCROLL_CONFIG, enabled: false },
+        { recordHistory: true, beforeElement }
+      );
+      return;
     }
     placeholder.remove();
 
