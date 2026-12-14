@@ -191,6 +191,16 @@ body {
   background-color: rgba(0, 82, 204, 0.22);
 }
 
+/* Estilo de la imagen (de ícono) del botón usando spam */
+.icon-shuffle {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor; /* Hereda automáticamente el color de .btn-icon-shuffle y su :hover */
+  -webkit-mask: url('../assets/icons/shuffle-task.svg') no-repeat center / contain;
+  mask: url('../assets/icons/shuffle-task.svg') no-repeat center / contain;
+}
+
 .btn-clear-column {
   background: none;
   border: none;
