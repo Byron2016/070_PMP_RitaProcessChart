@@ -210,6 +210,33 @@ body {
   mask: url('../assets/icons/clear-column.svg') no-repeat center / contain;
 }
 
+.icon-evaluate-btn {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor; /* Hereda automáticamente el color de .btn-clear-column y su :hover */
+  -webkit-mask: url('../assets/icons/evaluate-btn.svg') no-repeat center / contain;
+  mask: url('../assets/icons/evaluate-btn.svg') no-repeat center / contain;
+}
+
+.icon-toggle-order-check-btn {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor; /* Hereda automáticamente el color de .btn-clear-column y su :hover */
+  -webkit-mask: url('../assets/icons/icon-toggle-order-check-btn.svg') no-repeat center / contain;
+  mask: url('../assets/icons/icon-toggle-order-check-btn.svg') no-repeat center / contain;
+}
+
+.icon-group-order-check-btn {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor; /* Hereda automáticamente el color de .btn-clear-column y su :hover */
+  -webkit-mask: url('../assets/icons/icon-group-order-check-btn.svg') no-repeat center / contain;
+  mask: url('../assets/icons/icon-group-order-check-btn.svg') no-repeat center / contain;
+}
+
 .btn-clear-column {
   background: none;
   border: none;
