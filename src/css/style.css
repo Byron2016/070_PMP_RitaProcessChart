@@ -201,6 +201,15 @@ body {
   mask: url('../assets/icons/shuffle-task.svg') no-repeat center / contain;
 }
 
+.icon-clear-column {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor; /* Hereda automáticamente el color de .btn-clear-column y su :hover */
+  -webkit-mask: url('../assets/icons/clear-column.svg') no-repeat center / contain;
+  mask: url('../assets/icons/clear-column.svg') no-repeat center / contain;
+}
+
 .btn-clear-column {
   background: none;
   border: none;
