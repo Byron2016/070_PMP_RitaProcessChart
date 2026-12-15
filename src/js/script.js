@@ -1,8 +1,8 @@
 /**
  * script.js - Gestión de procesos PMP
- * Movimiento preciso con guía visual (placeholder), atajos de teclado parametrizados
- * con alias (i/a, p/s, e/d, m/f, c), retorno a PENDING (v), deshacer última acción (z),
- * scroll automático, persistencia en localStorage, ayudas visuales de estudio y limpieza.
+ * Coordina i18n, persistencia, barajado, puntuaciones, modal de evaluación,
+ * filtro de búsqueda y ayudas visuales de estudio, delegando interacciones de
+ * tablero a window.BoardInteractions.
  */
 
 const pendingColumn = document.getElementById("pending");
@@ -14,55 +14,11 @@ const toggleGroupCheckBtn = document.getElementById("toggle-group-check-btn");
 const toggleOrderCheckBtn = document.getElementById("toggle-order-check-btn");
 const langToggleBtn = document.getElementById("lang-toggle-btn");
 
-// Mapa parametrizado de teclas (y alias) hacia el ID de la columna de fase destino
-const KEY_TO_COLUMN_MAP = Object.freeze({
-  i: "initiating",
-  a: "initiating",
-  p: "planning",
-  s: "planning",
-  e: "executing",
-  d: "executing",
-  m: "monitoring",
-  f: "monitoring",
-  c: "closing",
-});
-
-// Teclas parametrizadas para retornar una actividad desde una fase hacia PENDING
-const RETURN_TO_PENDING_KEYS = Object.freeze(["v"]);
-
-// Tecla parametrizada para deshacer la última actividad movida
-const UNDO_LAST_ACTION_KEY = "z";
-
-// Configuración parametrizada del historial de deshacer
-const UNDO_HISTORY_CONFIG = Object.freeze({
-  enabled: true,
-  maxSteps: 100,
-});
-
-// Configuración parametrizada del desplazamiento automático al mover con teclado
-const AUTO_SCROLL_CONFIG = Object.freeze({
-  enabled: true,
-  behavior: "smooth",
-  block: "nearest",
-  inline: "nearest",
-  highlightDurationMs: 900,
-});
-
 // Estado parametrizado de ayudas visuales de estudio (solo columnas de fase, nunca PENDING)
 const studyFeedbackState = {
   showGroupCheck: false,
   showOrderCheck: false,
 };
-
-// Referencia a la actividad actualmente señalada con el mouse en el tablero
-let pointedItem = null;
-
-// Pila de acciones para deshacer movimientos de actividades
-let undoHistoryStack = [];
-
-// 1. Crear el marcador visual (Placeholder)
-const placeholder = document.createElement("div");
-placeholder.className = "placeholder";
 
 let pmpRawData = null;
 let pmpTasks = [];
@@ -144,15 +100,6 @@ function getPhaseColumnIds() {
     return pmpGroups.map((g) => g.id);
   }
   return ["initiating", "planning", "executing", "monitoring", "closing"];
-}
-
-// Indica si un elemento pertenece a alguna columna de fase
-function esItemEnFase(item) {
-  if (!item) return false;
-  return getPhaseColumnIds().some((groupId) => {
-    const col = document.getElementById(groupId);
-    return col && col.contains(item);
-  });
 }
 
 // =========================================================
@@ -309,7 +256,7 @@ function guardarEstadoTablero() {
     phaseColumnIds: getPhaseColumnIds(),
     lang: window.I18n.getLang(),
     filterInputId: "task-filter",
-    undoHistory: undoHistoryStack,
+    undoHistory: window.BoardInteractions.getUndoHistory(),
     studyFeedback: studyFeedbackState,
   });
 }
@@ -325,7 +272,7 @@ function restaurarEstadoTablero() {
 
   if (!restored) return false;
 
-  undoHistoryStack = restored.undoHistory;
+  window.BoardInteractions.setUndoHistory(restored.undoHistory);
   studyFeedbackState.showGroupCheck = restored.studyFeedback.showGroupCheck;
   studyFeedbackState.showOrderCheck = restored.studyFeedback.showOrderCheck;
   return true;
@@ -343,6 +290,17 @@ async function loadPmpData() {
     pmpRawData = data;
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
+
+    window.BoardInteractions.init({
+      pendingColumn,
+      columnas,
+      getPhaseColumnIds,
+      onBoardChanged: () => {
+        actualizarContadoresColumnas();
+        actualizarPuntuacionesTablero();
+      },
+      onStatePersist: guardarEstadoTablero,
+    });
 
     window.I18n.applyStaticTranslations(langToggleBtn);
     renderGroupHeaders();
@@ -414,8 +372,8 @@ function shuffle(array) {
 function renderPendingTasks({ persist = true } = {}) {
   if (pmpTasks.length === 0) return;
 
-  limpiarActividadSenalada();
-  limpiarHistorialDeshacer();
+  window.BoardInteractions.limpiarActividadSenalada();
+  window.BoardInteractions.limpiarHistorialDeshacer();
 
   const pendingItems = pendingColumn.querySelectorAll(".item");
   pendingItems.forEach((item) => item.remove());
@@ -462,27 +420,6 @@ function clearToPending(columnId) {
   guardarEstadoTablero();
 }
 
-// 6. Cálculo de posición para inserción entre elementos
-function getDragAfterElement(container, y) {
-  const draggableElements = [
-    ...container.querySelectorAll(".item:not(.dragging):not(.placeholder)"),
-  ];
-
-  return draggableElements.reduce(
-    (closest, child) => {
-      const box = child.getBoundingClientRect();
-      const offset = y - box.top - box.height / 2;
-
-      if (offset < 0 && offset > closest.offset) {
-        return { offset: offset, element: child };
-      } else {
-        return closest;
-      }
-    },
-    { offset: Number.NEGATIVE_INFINITY }
-  ).element;
-}
-
 /**
  * Recolecta todos los items de todas las fases de COMPLETED
  * y los devuelve a PENDING barajados.
@@ -501,7 +438,7 @@ function resetAllCompleted() {
 
   if (itemsToReturn.length === 0) return;
 
-  limpiarHistorialDeshacer();
+  window.BoardInteractions.limpiarHistorialDeshacer();
 
   const currentPending = Array.from(pendingColumn.querySelectorAll(".item"));
   const totalToShuffle = [...itemsToReturn, ...currentPending];
@@ -530,304 +467,8 @@ if (resetAllBtn) {
 }
 
 // =========================================================
-// 6B. MOVIMIENTO PARAMETRIZADO, DESHACER (z) Y SCROLL AUTOMÁTICO
+// 6. PUNTUACIONES Y EVALUACIÓN
 // =========================================================
-
-function limpiarActividadSenalada() {
-  if (pointedItem) {
-    pointedItem.classList.remove("pointed-item");
-    pointedItem = null;
-  }
-}
-
-function establecerActividadSenalada(item) {
-  if (pointedItem === item) return;
-  limpiarActividadSenalada();
-  if (item && item.classList.contains("item")) {
-    pointedItem = item;
-    pointedItem.classList.add("pointed-item");
-  }
-}
-
-function limpiarHistorialDeshacer() {
-  undoHistoryStack = [];
-}
-
-function registrarMovimientoEnHistorial(
-  item,
-  previousParent,
-  previousNextSibling,
-  historyConfig = UNDO_HISTORY_CONFIG
-) {
-  if (!historyConfig?.enabled || !item || !previousParent) return;
-
-  undoHistoryStack.push({
-    itemId: item.id,
-    previousParentId: previousParent.id,
-    previousNextSiblingId: previousNextSibling?.id || null,
-  });
-
-  if (undoHistoryStack.length > historyConfig.maxSteps) {
-    undoHistoryStack.shift();
-  }
-}
-
-function enfocarActividadEnColumna(
-  item,
-  targetColumn,
-  scrollOptions = AUTO_SCROLL_CONFIG
-) {
-  if (!scrollOptions?.enabled || !item || !targetColumn) return;
-
-  requestAnimationFrame(() => {
-    targetColumn.scrollTo({
-      top: targetColumn.scrollHeight,
-      behavior: scrollOptions.behavior,
-    });
-
-    item.scrollIntoView({
-      behavior: scrollOptions.behavior,
-      block: scrollOptions.block,
-      inline: scrollOptions.inline,
-    });
-
-    item.classList.remove("item-just-moved");
-    void item.offsetWidth;
-    item.classList.add("item-just-moved");
-
-    setTimeout(() => {
-      item.classList.remove("item-just-moved");
-    }, scrollOptions.highlightDurationMs);
-  });
-}
-
-function moverActividadAColumna(
-  item,
-  targetColumnId,
-  scrollOptions = AUTO_SCROLL_CONFIG,
-  options = {}
-) {
-  const targetColumn = document.getElementById(targetColumnId);
-  if (!item || !targetColumn) return false;
-
-  const { recordHistory = true, beforeElement = null } = options;
-  const previousParent = item.parentElement;
-  const previousNextSibling = item.nextElementSibling;
-
-  if (pointedItem === item) {
-    limpiarActividadSenalada();
-  }
-
-  item.classList.remove("dragging", "pointed-item");
-
-  if (beforeElement && beforeElement.parentNode === targetColumn) {
-    targetColumn.insertBefore(item, beforeElement);
-  } else {
-    targetColumn.appendChild(item);
-  }
-
-  const movedToDifferentSpot =
-    previousParent !== targetColumn || item.nextElementSibling !== previousNextSibling;
-
-  if (recordHistory && movedToDifferentSpot) {
-    registrarMovimientoEnHistorial(item, previousParent, previousNextSibling);
-  }
-
-  actualizarContadoresColumnas();
-  actualizarPuntuacionesTablero();
-  enfocarActividadEnColumna(item, targetColumn, scrollOptions);
-  guardarEstadoTablero();
-
-  return true;
-}
-
-function deshacerUltimaActividad(scrollOptions = AUTO_SCROLL_CONFIG) {
-  while (undoHistoryStack.length > 0) {
-    const lastEntry = undoHistoryStack.pop();
-    const item = document.getElementById(lastEntry.itemId);
-    const previousParent = document.getElementById(lastEntry.previousParentId);
-
-    if (!item || !previousParent) continue;
-
-    const referenceNode = lastEntry.previousNextSiblingId
-      ? document.getElementById(lastEntry.previousNextSiblingId)
-      : null;
-
-    const validBeforeElement =
-      referenceNode && referenceNode.parentNode === previousParent
-        ? referenceNode
-        : null;
-
-    return moverActividadAColumna(item, previousParent.id, scrollOptions, {
-      recordHistory: false,
-      beforeElement: validBeforeElement,
-    });
-  }
-
-  return false;
-}
-
-function resolverDestinoPorTecla(
-  item,
-  normalizedKey,
-  keyMap = KEY_TO_COLUMN_MAP,
-  returnKeys = RETURN_TO_PENDING_KEYS
-) {
-  if (!item) return null;
-
-  const normalizedReturnKeys = Array.isArray(returnKeys)
-    ? returnKeys.map((k) => String(k).toLowerCase())
-    : [];
-
-  if (normalizedReturnKeys.includes(normalizedKey) && esItemEnFase(item)) {
-    return "pending";
-  }
-
-  return keyMap[normalizedKey] || null;
-}
-
-function manejarAtajoTecladoGrupo(
-  event,
-  keyMap = KEY_TO_COLUMN_MAP,
-  scrollOptions = AUTO_SCROLL_CONFIG,
-  returnKeys = RETURN_TO_PENDING_KEYS,
-  undoKey = UNDO_LAST_ACTION_KEY
-) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-  const activeTag = document.activeElement?.tagName;
-  if (
-    activeTag === "INPUT" ||
-    activeTag === "TEXTAREA" ||
-    document.activeElement?.isContentEditable
-  ) {
-    return;
-  }
-
-  const normalizedKey = (event.key || "").toLowerCase();
-
-  if (normalizedKey === String(undoKey).toLowerCase()) {
-    if (deshacerUltimaActividad(scrollOptions)) {
-      event.preventDefault();
-    }
-    return;
-  }
-
-  if (
-    !pointedItem ||
-    !document.body.contains(pointedItem) ||
-    pointedItem.style.display === "none"
-  ) {
-    return;
-  }
-
-  const targetColumnId = resolverDestinoPorTecla(
-    pointedItem,
-    normalizedKey,
-    keyMap,
-    returnKeys
-  );
-  if (!targetColumnId) return;
-
-  event.preventDefault();
-  moverActividadAColumna(pointedItem, targetColumnId, scrollOptions);
-}
-
-const columnasObservables = [
-  pendingColumn,
-  ...getPhaseColumnIds().map((id) => document.getElementById(id)),
-].filter(Boolean);
-
-columnasObservables.forEach((col) => {
-  col.addEventListener("mouseover", (e) => {
-    const item = e.target.closest(".item");
-    if (item && col.contains(item)) {
-      establecerActividadSenalada(item);
-    }
-  });
-
-  col.addEventListener("mouseleave", (e) => {
-    if (pointedItem && col.contains(pointedItem) && !col.contains(e.relatedTarget)) {
-      limpiarActividadSenalada();
-    }
-  });
-});
-
-document.addEventListener("keydown", (e) =>
-  manejarAtajoTecladoGrupo(
-    e,
-    KEY_TO_COLUMN_MAP,
-    AUTO_SCROLL_CONFIG,
-    RETURN_TO_PENDING_KEYS,
-    UNDO_LAST_ACTION_KEY
-  )
-);
-
-// =========================================================
-// 7. EVENTOS DE DRAG & DROP
-// =========================================================
-
-document.addEventListener("dragstart", (e) => {
-  if (e.target.classList.contains("item")) {
-    limpiarActividadSenalada();
-    e.dataTransfer.setData("text/plain", e.target.id);
-    e.target.classList.add("dragging");
-    e.dataTransfer.dropEffect = "move";
-  }
-});
-
-columnas.forEach((columna) => {
-  columna.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    columna.classList.add("columna-hover");
-
-    const afterElement = getDragAfterElement(columna, e.clientY);
-
-    if (afterElement == null) {
-      columna.appendChild(placeholder);
-    } else {
-      columna.insertBefore(placeholder, afterElement);
-    }
-  });
-
-  columna.addEventListener("dragleave", () => {
-    columna.classList.remove("columna-hover");
-  });
-
-  columna.addEventListener("drop", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    columna.classList.remove("columna-hover");
-
-    const id = e.dataTransfer.getData("text/plain");
-    const tarjeta = document.getElementById(id);
-
-    if (tarjeta && placeholder.parentNode) {
-      const targetColumn = placeholder.parentNode;
-      const beforeElement =
-        placeholder.nextElementSibling &&
-        placeholder.nextElementSibling.classList.contains("item")
-          ? placeholder.nextElementSibling
-          : null;
-
-      targetColumn.insertBefore(tarjeta, placeholder);
-      placeholder.remove();
-
-      moverActividadAColumna(
-        tarjeta,
-        targetColumn.id,
-        { ...AUTO_SCROLL_CONFIG, enabled: false },
-        { recordHistory: true, beforeElement }
-      );
-      return;
-    }
-    placeholder.remove();
-
-    actualizarContadoresColumnas();
-    actualizarPuntuacionesTablero();
-  });
-});
 
 function actualizarPuntuacionesTablero() {
   let aciertosGlobalesTotal = 0;
@@ -908,14 +549,6 @@ function actualizarPuntuacionesTablero() {
 
   renderizarIndicadoresEstudio();
 }
-
-document.addEventListener("dragend", (e) => {
-  if (e.target.classList.contains("item")) {
-    e.target.classList.remove("dragging");
-  }
-  placeholder.remove();
-  columnas.forEach((col) => col.classList.remove("columna-hover"));
-});
 
 shuffleBtn.addEventListener("click", () => renderPendingTasks({ persist: true }));
 document.addEventListener("DOMContentLoaded", loadPmpData);
