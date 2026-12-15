@@ -1,8 +1,7 @@
 /**
- * script.js - Gestión de procesos PMP
- * Coordina i18n, persistencia, barajado, puntuaciones, modal de evaluación,
- * filtro de búsqueda y ayudas visuales de estudio, delegando interacciones de
- * tablero a window.BoardInteractions.
+ * script.js - Orquestador principal de la gestión de procesos PMP
+ * Coordina i18n, persistencia, interacciones del tablero, puntuaciones,
+ * ayudas de estudio, modal de evaluación y filtro de búsqueda.
  */
 
 const pendingColumn = document.getElementById("pending");
@@ -14,18 +13,20 @@ const toggleGroupCheckBtn = document.getElementById("toggle-group-check-btn");
 const toggleOrderCheckBtn = document.getElementById("toggle-order-check-btn");
 const langToggleBtn = document.getElementById("lang-toggle-btn");
 
-// Estado parametrizado de ayudas visuales de estudio (solo columnas de fase, nunca PENDING)
-const studyFeedbackState = {
-  showGroupCheck: false,
-  showOrderCheck: false,
-};
+const evaluateBtn = document.getElementById("evaluate-btn");
+const modal = document.getElementById("modal-evaluacion");
+const closeModal = document.querySelector(".close-modal");
+const resultadosLista = document.getElementById("resultados-lista");
+
+const filterInput = document.getElementById("task-filter");
+const clearFilterBtn = document.getElementById("clear-filter");
 
 let pmpRawData = null;
 let pmpTasks = [];
 let pmpGroups = [];
 
 // =========================================================
-// 0. ENLACE CON MÓDULO i18n Y DATOS LOCALIZADOS DEL JSON
+// 1. ENLACE CON i18n Y DATOS LOCALIZADOS DEL JSON
 // =========================================================
 
 function getGroupLabel(groupIdOrObj) {
@@ -60,6 +61,13 @@ function getTaskContent(taskIdOrObj) {
   return localized || fallback || "";
 }
 
+function getPhaseColumnIds() {
+  if (Array.isArray(pmpGroups) && pmpGroups.length > 0) {
+    return pmpGroups.map((g) => g.id);
+  }
+  return ["initiating", "planning", "executing", "monitoring", "closing"];
+}
+
 function actualizarTextosTareasEnDom() {
   pmpTasks.forEach((task) => {
     const el = document.getElementById(task.id);
@@ -75,11 +83,11 @@ function cambiarIdioma(nextLang, { persist = true } = {}) {
   actualizarTextosTareasEnDom();
   renderGroupHeaders();
   actualizarContadoresColumnas();
-  actualizarPuntuacionesTablero();
-  renderizarIndicadoresEstudio();
+  window.ScoringAndStudy.actualizarPuntuacionesTablero();
+  window.ScoringAndStudy.renderizarIndicadoresEstudio();
 
   if (modal && modal.style.display === "block") {
-    evaluarProgreso();
+    window.ScoringAndStudy.evaluarProgreso();
   }
 
   if (persist) {
@@ -94,160 +102,8 @@ if (langToggleBtn) {
   });
 }
 
-// Devuelve los IDs de las columnas de fase (desde el JSON o por defecto)
-function getPhaseColumnIds() {
-  if (Array.isArray(pmpGroups) && pmpGroups.length > 0) {
-    return pmpGroups.map((g) => g.id);
-  }
-  return ["initiating", "planning", "executing", "monitoring", "closing"];
-}
-
 // =========================================================
-// 1B. AYUDAS VISUALES DE ESTUDIO (GRUPO Y ORDEN EN FASES)
-// =========================================================
-
-function evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra) {
-  if (!item || !Array.isArray(secuenciaMaestra) || secuenciaMaestra.length === 0) {
-    return false;
-  }
-  const posicionEnMaestra = secuenciaMaestra.indexOf(item.id);
-  if (posicionEnMaestra === -1) return false;
-
-  if (index === 0) {
-    return posicionEnMaestra === 0;
-  }
-
-  const prevItem = item.parentElement?.querySelectorAll(".item")[index - 1];
-  if (!prevItem) return false;
-
-  const posicionAnteriorEnMaestra = secuenciaMaestra.indexOf(prevItem.id);
-  return (
-    posicionAnteriorEnMaestra !== -1 &&
-    posicionEnMaestra > posicionAnteriorEnMaestra
-  );
-}
-
-function crearBadgeEstudio(texto, esCorrecto) {
-  const span = document.createElement("span");
-  span.className = `study-badge ${esCorrecto ? "study-badge--ok" : "study-badge--bad"}`;
-  span.textContent = texto;
-  return span;
-}
-
-function actualizarBotonesEstudioVisual() {
-  if (toggleGroupCheckBtn) {
-    toggleGroupCheckBtn.classList.toggle(
-      "is-active",
-      studyFeedbackState.showGroupCheck
-    );
-    toggleGroupCheckBtn.setAttribute(
-      "aria-pressed",
-      String(studyFeedbackState.showGroupCheck)
-    );
-  }
-
-  if (toggleOrderCheckBtn) {
-    toggleOrderCheckBtn.classList.toggle(
-      "is-active",
-      studyFeedbackState.showOrderCheck
-    );
-    toggleOrderCheckBtn.setAttribute(
-      "aria-pressed",
-      String(studyFeedbackState.showOrderCheck)
-    );
-  }
-}
-
-/**
- * Renderiza o limpia los indicadores de grupo correcto y orden correcto
- * únicamente en las tarjetas de las columnas de fase (excluyendo PENDING).
- * @param {Object} feedbackState
- */
-function renderizarIndicadoresEstudio(feedbackState = studyFeedbackState) {
-  const showGroup = Boolean(feedbackState?.showGroupCheck);
-  const showOrder = Boolean(feedbackState?.showOrderCheck);
-
-  if (pendingColumn) {
-    pendingColumn
-      .querySelectorAll(".item-study-badges")
-      .forEach((badgeContainer) => badgeContainer.remove());
-  }
-
-  getPhaseColumnIds().forEach((groupId) => {
-    const col = document.getElementById(groupId);
-    if (!col) return;
-
-    const secuenciaMaestra = pmpTasks
-      .filter((t) => t.group === groupId)
-      .map((t) => t.id);
-
-    const items = Array.from(col.querySelectorAll(".item"));
-    items.forEach((item, index) => {
-      item.querySelectorAll(".item-study-badges").forEach((el) => el.remove());
-
-      if (!showGroup && !showOrder) return;
-
-      const container = document.createElement("div");
-      container.className = "item-study-badges";
-
-      if (showGroup) {
-        const grupoOk = item.dataset.correctGroup === groupId;
-        container.appendChild(
-          crearBadgeEstudio(
-            grupoOk
-              ? window.I18n.t("badgeGroupOk")
-              : window.I18n.t("badgeGroupBad"),
-            grupoOk
-          )
-        );
-      }
-
-      if (showOrder) {
-        const ordenOk = evaluarOrdenItemEnSecuencia(
-          item,
-          index,
-          secuenciaMaestra
-        );
-        container.appendChild(
-          crearBadgeEstudio(
-            ordenOk
-              ? window.I18n.t("badgeOrderOk")
-              : window.I18n.t("badgeOrderBad"),
-            ordenOk
-          )
-        );
-      }
-
-      item.appendChild(container);
-    });
-  });
-
-  actualizarBotonesEstudioVisual();
-}
-
-function alternarAyudaEstudio(optionName, { persist = true } = {}) {
-  if (!(optionName in studyFeedbackState)) return;
-  studyFeedbackState[optionName] = !studyFeedbackState[optionName];
-  renderizarIndicadoresEstudio(studyFeedbackState);
-  if (persist) {
-    guardarEstadoTablero();
-  }
-}
-
-if (toggleGroupCheckBtn) {
-  toggleGroupCheckBtn.addEventListener("click", () =>
-    alternarAyudaEstudio("showGroupCheck")
-  );
-}
-
-if (toggleOrderCheckBtn) {
-  toggleOrderCheckBtn.addEventListener("click", () =>
-    alternarAyudaEstudio("showOrderCheck")
-  );
-}
-
-// =========================================================
-// 1C. PERSISTENCIA DELEGADA A window.BoardStorage
+// 2. PERSISTENCIA Y CARGA INICIAL
 // =========================================================
 
 function guardarEstadoTablero() {
@@ -257,7 +113,7 @@ function guardarEstadoTablero() {
     lang: window.I18n.getLang(),
     filterInputId: "task-filter",
     undoHistory: window.BoardInteractions.getUndoHistory(),
-    studyFeedback: studyFeedbackState,
+    studyFeedback: window.ScoringAndStudy.getStudyFeedbackState(),
   });
 }
 
@@ -273,12 +129,10 @@ function restaurarEstadoTablero() {
   if (!restored) return false;
 
   window.BoardInteractions.setUndoHistory(restored.undoHistory);
-  studyFeedbackState.showGroupCheck = restored.studyFeedback.showGroupCheck;
-  studyFeedbackState.showOrderCheck = restored.studyFeedback.showOrderCheck;
+  window.ScoringAndStudy.setStudyFeedbackState(restored.studyFeedback);
   return true;
 }
 
-// 2. Carga inicial de traducciones de UI y datos PMP
 async function loadPmpData() {
   try {
     const [, pmpResponse] = await Promise.all([
@@ -297,8 +151,23 @@ async function loadPmpData() {
       getPhaseColumnIds,
       onBoardChanged: () => {
         actualizarContadoresColumnas();
-        actualizarPuntuacionesTablero();
+        window.ScoringAndStudy.actualizarPuntuacionesTablero();
       },
+      onStatePersist: guardarEstadoTablero,
+    });
+
+    window.ScoringAndStudy.init({
+      pendingColumn,
+      toggleGroupCheckBtn,
+      toggleOrderCheckBtn,
+      evaluateBtn,
+      modal,
+      closeModal,
+      resultadosLista,
+      getTasks: () => pmpTasks,
+      getGroups: () => pmpGroups,
+      getPhaseColumnIds,
+      getGroupLabel,
       onStatePersist: guardarEstadoTablero,
     });
 
@@ -310,13 +179,16 @@ async function loadPmpData() {
     actualizarTextosTareasEnDom();
     renderGroupHeaders();
     actualizarContadoresColumnas();
-    actualizarPuntuacionesTablero();
+    window.ScoringAndStudy.actualizarPuntuacionesTablero();
   } catch (error) {
     console.error("Error cargando los datos:", error);
   }
 }
 
-// Renderiza el título y el total de tareas de cada grupo desde el JSON
+// =========================================================
+// 3. CABECERAS, CONTADORES, BARAJADO Y REINICIO
+// =========================================================
+
 function renderGroupHeaders() {
   pmpGroups.forEach((group) => {
     const { id, total } = group;
@@ -332,7 +204,6 @@ function renderGroupHeaders() {
   });
 }
 
-// Actualiza en tiempo real cuántos elementos hay en cada columna
 function actualizarContadoresColumnas() {
   const pendingTitle = document.querySelector("#pending .col-header h3");
   if (pendingTitle) {
@@ -359,7 +230,6 @@ function actualizarContadoresColumnas() {
   });
 }
 
-// 3. Función de barajado (Fisher-Yates)
 function shuffle(array) {
   for (let i = array.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -368,7 +238,6 @@ function shuffle(array) {
   return array;
 }
 
-// 4. Renderizar tareas y limpiar todo el tablero
 function renderPendingTasks({ persist = true } = {}) {
   if (pmpTasks.length === 0) return;
 
@@ -390,13 +259,12 @@ function renderPendingTasks({ persist = true } = {}) {
   });
 
   actualizarContadoresColumnas();
-  renderizarIndicadoresEstudio();
+  window.ScoringAndStudy.renderizarIndicadoresEstudio();
   if (persist) {
     guardarEstadoTablero();
   }
 }
 
-// 5. Mover elementos de una columna específica a Pending y barajarlos
 function clearToPending(columnId) {
   const targetColumn = document.getElementById(columnId);
   if (!targetColumn) return;
@@ -416,14 +284,10 @@ function clearToPending(columnId) {
   shuffledItems.forEach((item) => pendingColumn.appendChild(item));
 
   actualizarContadoresColumnas();
-  actualizarPuntuacionesTablero();
+  window.ScoringAndStudy.actualizarPuntuacionesTablero();
   guardarEstadoTablero();
 }
 
-/**
- * Recolecta todos los items de todas las fases de COMPLETED
- * y los devuelve a PENDING barajados.
- */
 function resetAllCompleted() {
   let itemsToReturn = [];
 
@@ -458,7 +322,7 @@ function resetAllCompleted() {
   });
 
   actualizarContadoresColumnas();
-  actualizarPuntuacionesTablero();
+  window.ScoringAndStudy.actualizarPuntuacionesTablero();
   guardarEstadoTablero();
 }
 
@@ -466,219 +330,12 @@ if (resetAllBtn) {
   resetAllBtn.addEventListener("click", resetAllCompleted);
 }
 
-// =========================================================
-// 6. PUNTUACIONES Y EVALUACIÓN
-// =========================================================
-
-function actualizarPuntuacionesTablero() {
-  let aciertosGlobalesTotal = 0;
-
-  const getClaseColor = (valor) => {
-    const num = parseFloat(valor);
-    if (num < 50) return "stat-low";
-    if (num < 85) return "stat-medium";
-    return "stat-high";
-  };
-
-  pmpGroups.forEach(({ id, total }) => {
-    const columna = document.getElementById(id);
-    if (!columna) return;
-
-    const itemsEnColumna = Array.from(columna.querySelectorAll(".item"));
-    const grupoCorrecto = id;
-
-    const secuenciaMaestra = pmpTasks
-      .filter((t) => t.group === grupoCorrecto)
-      .map((t) => t.id);
-
-    const totalItemsEsperados = total ?? secuenciaMaestra.length;
-    const correctosEnFase = itemsEnColumna.filter(
-      (item) => item.dataset.correctGroup === grupoCorrecto
-    ).length;
-
-    aciertosGlobalesTotal += correctosEnFase;
-
-    const pctAciertos =
-      totalItemsEsperados > 0
-        ? ((correctosEnFase / totalItemsEsperados) * 100).toFixed(1)
-        : "0.0";
-
-    let puntosOrden = 0;
-    itemsEnColumna.forEach((item, index) => {
-      if (evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra)) {
-        puntosOrden++;
-      }
-    });
-
-    const pctOrden =
-      itemsEnColumna.length > 0
-        ? ((puntosOrden / itemsEnColumna.length) * 100).toFixed(1)
-        : "0.0";
-
-    const statsFase = document.getElementById(`stats-${id}`);
-    if (statsFase) {
-      statsFase.innerHTML = `
-        ${window.I18n.t("accuracyLabel")}: <span class="stat-val ${getClaseColor(
-          pctAciertos
-        )}">${pctAciertos}%</span> | 
-        ${window.I18n.t("orderLabel")}: <span class="stat-val ${getClaseColor(
-          pctOrden
-        )}">${pctOrden}%</span>
-      `;
-    }
-  });
-
-  const totalTareas = pmpTasks.length;
-  const tasksInPending = pendingColumn.querySelectorAll(".item").length;
-  const pctPending =
-    totalTareas > 0 ? ((tasksInPending / totalTareas) * 100).toFixed(1) : "0.0";
-  const pctGlobal =
-    totalTareas > 0
-      ? ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1)
-      : "0.0";
-
-  const statsGlobal = document.getElementById("stats-completed");
-  if (statsGlobal) {
-    statsGlobal.innerHTML = `
-      ${window.I18n.t("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
-      ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
-        pctGlobal
-      )}">${pctGlobal}%</span>
-    `;
-  }
-
-  renderizarIndicadoresEstudio();
-}
-
 shuffleBtn.addEventListener("click", () => renderPendingTasks({ persist: true }));
 document.addEventListener("DOMContentLoaded", loadPmpData);
 
-// Evaluate
-const evaluateBtn = document.getElementById("evaluate-btn");
-const modal = document.getElementById("modal-evaluacion");
-const closeModal = document.querySelector(".close-modal");
-const resultadosLista = document.getElementById("resultados-lista");
-
-function evaluarProgreso() {
-  const totalTareas = pmpTasks.length;
-  const tasksInPending = pendingColumn.querySelectorAll(".item").length;
-  const pctPending =
-    totalTareas > 0 ? ((tasksInPending / totalTareas) * 100).toFixed(1) : "0.0";
-
-  let aciertosGlobalesTotal = 0;
-  let reporteFases = "";
-
-  const getClaseColor = (valor) => {
-    const num = parseFloat(valor);
-    if (num < 50) return "stat-low";
-    if (num < 85) return "stat-medium";
-    return "stat-high";
-  };
-
-  pmpGroups.forEach((group) => {
-    const { id, total } = group;
-    const columna = document.getElementById(id);
-    if (!columna) return;
-
-    const itemsEnColumna = Array.from(columna.querySelectorAll(".item"));
-    const grupoCorrecto = id;
-    const tituloGrupo = getGroupLabel(group);
-
-    const secuenciaMaestra = pmpTasks
-      .filter((t) => t.group === grupoCorrecto)
-      .map((t) => t.id);
-
-    const totalItemsEsperados = total ?? secuenciaMaestra.length;
-
-    const correctosEnFase = itemsEnColumna.filter(
-      (item) => item.dataset.correctGroup === grupoCorrecto
-    ).length;
-    aciertosGlobalesTotal += correctosEnFase;
-
-    const pctAciertosGrupo =
-      totalItemsEsperados > 0
-        ? ((correctosEnFase / totalItemsEsperados) * 100).toFixed(1)
-        : "0.0";
-
-    let puntosOrden = 0;
-    itemsEnColumna.forEach((item, index) => {
-      if (evaluarOrdenItemEnSecuencia(item, index, secuenciaMaestra)) {
-        puntosOrden++;
-      }
-    });
-
-    const pctOrden =
-      itemsEnColumna.length > 0
-        ? ((puntosOrden / itemsEnColumna.length) * 100).toFixed(1)
-        : "0.0";
-
-    const statsFase = document.getElementById(`stats-${id}`);
-    if (statsFase) {
-      statsFase.innerHTML = `
-        ${window.I18n.t("accuracyLabel")}: <span class="stat-val ${getClaseColor(
-          pctAciertosGrupo
-        )}">${pctAciertosGrupo}%</span> | 
-        ${window.I18n.t("orderLabel")}: <span class="stat-val ${getClaseColor(
-          pctOrden
-        )}">${pctOrden}%</span>
-      `;
-    }
-
-    reporteFases += `
-      <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
-          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
-          <div class="grupo-data-line" style="font-size: 0.9rem;">
-              <span>${window.I18n.t("accuracyLabel")}: <strong class="${getClaseColor(
-                pctAciertosGrupo
-              )}">${pctAciertosGrupo}%</strong></span>
-              <span style="margin: 0 10px; color: #ccc;">|</span>
-              <span>${window.I18n.t("orderLabel")}: <strong class="${getClaseColor(
-                pctOrden
-              )}">${pctOrden}%</strong></span>
-          </div>
-      </div>`;
-  });
-
-  const pctGlobal =
-    totalTareas > 0
-      ? ((aciertosGlobalesTotal / totalTareas) * 100).toFixed(1)
-      : "0.0";
-
-  const statsGlobal = document.getElementById("stats-completed");
-  if (statsGlobal) {
-    statsGlobal.innerHTML = `
-      ${window.I18n.t("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
-      ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
-        pctGlobal
-      )}">${pctGlobal}%</span>
-    `;
-  }
-
-  const resumenGlobalHTML = `
-    <div class="resultado-global-modal" style="background: #f4f5f7; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-        <p style="margin: 0; font-weight: bold; color: #5e6c84; text-transform: uppercase; font-size: 0.75rem;">${window.I18n.t("modalSummaryTitle")}</p>
-        <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 1.1rem;">
-            <span>${window.I18n.t("pendingLabel")}: <strong>${pctPending}%</strong></span>
-            <span>${window.I18n.t("totalAccuracyLabel")}: <strong class="${getClaseColor(
-              pctGlobal
-            )}">${pctGlobal}%</strong></span>
-        </div>
-    </div>
-  `;
-
-  resultadosLista.innerHTML = resumenGlobalHTML + reporteFases;
-  modal.style.display = "block";
-}
-
-evaluateBtn.addEventListener("click", evaluarProgreso);
-closeModal.addEventListener("click", () => (modal.style.display = "none"));
-window.addEventListener("click", (e) => {
-  if (e.target == modal) modal.style.display = "none";
-});
-
-// filter
-const filterInput = document.getElementById("task-filter");
-const clearFilterBtn = document.getElementById("clear-filter");
+// =========================================================
+// 4. FILTRO DE BÚSQUEDA EN PENDIENTES
+// =========================================================
 
 filterInput.addEventListener("input", function () {
   const searchTerm = filterInput.value.toLowerCase();
