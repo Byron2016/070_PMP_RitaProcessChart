@@ -5,10 +5,6 @@
  * scroll automático, persistencia en localStorage, ayudas visuales de estudio y limpieza.
  */
 
-/**
- * Si en algún momento quieres ajustar la velocidad del scroll o desactivarlo sin tocar la lógica, solo modifica las propiedades del objeto AUTO_SCROLL_CONFIG al inicio del archivo (enabled, behavior, highlightDurationMs).
- */
-
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
 const columnas = document.querySelectorAll(".columna");
@@ -50,13 +46,6 @@ const AUTO_SCROLL_CONFIG = Object.freeze({
   block: "nearest",
   inline: "nearest",
   highlightDurationMs: 900,
-});
-
-// Configuración parametrizada de persistencia en localStorage
-const STORAGE_CONFIG = Object.freeze({
-  enabled: true,
-  key: "pmp_rita_process_chart_state_v1",
-  saveUndoHistory: true,
 });
 
 // Estado parametrizado de ayudas visuales de estudio (solo columnas de fase, nunca PENDING)
@@ -311,113 +300,35 @@ if (toggleOrderCheckBtn) {
 }
 
 // =========================================================
-// 1C. PERSISTENCIA PARAMETRIZADA EN LOCALSTORAGE
+// 1C. PERSISTENCIA DELEGADA A window.BoardStorage
 // =========================================================
 
-function obtenerOrdenActualColumnas() {
-  const columnIds = ["pending", ...getPhaseColumnIds()];
-  return columnIds.reduce((acc, colId) => {
-    const col = document.getElementById(colId);
-    acc[colId] = col
-      ? Array.from(col.querySelectorAll(".item")).map((item) => item.id)
-      : [];
-    return acc;
-  }, {});
+function guardarEstadoTablero() {
+  return window.BoardStorage.guardarEstadoTablero({
+    pendingColumnId: "pending",
+    phaseColumnIds: getPhaseColumnIds(),
+    lang: window.I18n.getLang(),
+    filterInputId: "task-filter",
+    undoHistory: undoHistoryStack,
+    studyFeedback: studyFeedbackState,
+  });
 }
 
-function guardarEstadoTablero(storageConfig = STORAGE_CONFIG) {
-  if (!storageConfig?.enabled) return false;
+function restaurarEstadoTablero() {
+  const restored = window.BoardStorage.restaurarEstadoTablero({
+    tasks: pmpTasks,
+    pendingColumn,
+    filterInputId: "task-filter",
+    clearFilterBtnId: "clear-filter",
+    onApplyLang: (savedLang) => window.I18n.setLang(savedLang),
+  });
 
-  try {
-    const filterInputEl = document.getElementById("task-filter");
-    const payload = {
-      version: 2,
-      lang: window.I18n.getLang(),
-      columns: obtenerOrdenActualColumnas(),
-      filterText: filterInputEl ? filterInputEl.value : "",
-      undoHistory: storageConfig.saveUndoHistory ? undoHistoryStack : [],
-      studyFeedback: {
-        showGroupCheck: Boolean(studyFeedbackState.showGroupCheck),
-        showOrderCheck: Boolean(studyFeedbackState.showOrderCheck),
-      },
-    };
-    window.localStorage.setItem(storageConfig.key, JSON.stringify(payload));
-    return true;
-  } catch (error) {
-    console.warn("No se pudo guardar el estado en localStorage:", error);
-    return false;
-  }
-}
+  if (!restored) return false;
 
-function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
-  if (!storageConfig?.enabled) return false;
-
-  try {
-    const raw = window.localStorage.getItem(storageConfig.key);
-    if (!raw) return false;
-
-    const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== "object" || !saved.columns) return false;
-
-    if (saved.lang) {
-      window.I18n.setLang(saved.lang);
-    }
-
-    const validIds = new Set(pmpTasks.map((t) => t.id));
-    const placedIds = new Set();
-
-    Object.entries(saved.columns).forEach(([colId, ids]) => {
-      const col = document.getElementById(colId);
-      if (!col || !Array.isArray(ids)) return;
-
-      ids.forEach((id) => {
-        if (!validIds.has(id) || placedIds.has(id)) return;
-        const item = document.getElementById(id);
-        if (item) {
-          col.appendChild(item);
-          placedIds.add(id);
-        }
-      });
-    });
-
-    pmpTasks.forEach((task) => {
-      if (!placedIds.has(task.id) && pendingColumn) {
-        const item = document.getElementById(task.id);
-        if (item) pendingColumn.appendChild(item);
-      }
-    });
-
-    if (storageConfig.saveUndoHistory && Array.isArray(saved.undoHistory)) {
-      undoHistoryStack = saved.undoHistory.filter(
-        (entry) => entry && validIds.has(entry.itemId)
-      );
-    }
-
-    if (saved.studyFeedback && typeof saved.studyFeedback === "object") {
-      studyFeedbackState.showGroupCheck = Boolean(
-        saved.studyFeedback.showGroupCheck
-      );
-      studyFeedbackState.showOrderCheck = Boolean(
-        saved.studyFeedback.showOrderCheck
-      );
-    }
-
-    const filterInputEl = document.getElementById("task-filter");
-    const clearFilterBtnEl = document.getElementById("clear-filter");
-    if (filterInputEl && typeof saved.filterText === "string") {
-      filterInputEl.value = saved.filterText;
-      if (clearFilterBtnEl) {
-        clearFilterBtnEl.style.display =
-          saved.filterText.length > 0 ? "block" : "none";
-      }
-      filterInputEl.dispatchEvent(new Event("input"));
-    }
-
-    return true;
-  } catch (error) {
-    console.warn("No se pudo restaurar el estado desde localStorage:", error);
-    return false;
-  }
+  undoHistoryStack = restored.undoHistory;
+  studyFeedbackState.showGroupCheck = restored.studyFeedback.showGroupCheck;
+  studyFeedbackState.showOrderCheck = restored.studyFeedback.showOrderCheck;
+  return true;
 }
 
 // 2. Carga inicial de traducciones de UI y datos PMP
