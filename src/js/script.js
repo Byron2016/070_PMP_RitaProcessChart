@@ -2,8 +2,7 @@
  * script.js - Gestión de procesos PMP
  * Movimiento preciso con guía visual (placeholder), atajos de teclado parametrizados
  * con alias (i/a, p/s, e/d, m/f, c), retorno a PENDING (v), deshacer última acción (z),
- * scroll automático, persistencia en localStorage, ayudas visuales de estudio, limpieza
- * e internacionalización (i18n: EN / ES).
+ * scroll automático, persistencia en localStorage, ayudas visuales de estudio y limpieza.
  */
 
 /**
@@ -60,67 +59,6 @@ const STORAGE_CONFIG = Object.freeze({
   saveUndoHistory: true,
 });
 
-// Idiomas soportados e idioma inicial por defecto ("en")
-const SUPPORTED_LANGS = Object.freeze(["en", "es"]);
-const DEFAULT_LANG = "en";
-
-const UI_TRANSLATIONS = Object.freeze({
-  en: {
-    pageTitle: "Project Management Processes",
-    pendingTitle: "PENDING",
-    completedTitle: "COMPLETED",
-    toggleBtnLabel: "EN",
-    switchToEs: "Switch to Spanish",
-    switchToEn: "Switch to English",
-    shuffleTasks: "Shuffle tasks",
-    filterPlaceholder: "Filter tasks...",
-    clearSearch: "Clear search",
-    toggleGroupCheck: "Show/hide whether in the correct group",
-    toggleOrderCheck: "Show/hide whether in the correct order",
-    resetAll: "Reset all to pending",
-    evaluateResults: "Evaluate results",
-    clearColumn: "Clear column",
-    modalTitle: "Evaluation Results",
-    modalSummaryTitle: "Overall Summary",
-    pendingLabel: "Pending",
-    totalAccuracyLabel: "Total accuracy",
-    accuracyLabel: "Accuracy",
-    orderLabel: "Order",
-    badgeGroupOk: "Group: ✓",
-    badgeGroupBad: "Group: ✕",
-    badgeOrderOk: "Order: ✓",
-    badgeOrderBad: "Order: ✕",
-  },
-  es: {
-    pageTitle: "Procesos de Dirección de Proyectos",
-    pendingTitle: "PENDIENTES",
-    completedTitle: "COMPLETADOS",
-    toggleBtnLabel: "ES",
-    switchToEs: "Cambiar a español",
-    switchToEn: "Cambiar a inglés",
-    shuffleTasks: "Mezclar tareas",
-    filterPlaceholder: "Filtrar tareas...",
-    clearSearch: "Limpiar búsqueda",
-    toggleGroupCheck: "Mostrar/ocultar si está en el grupo correcto",
-    toggleOrderCheck: "Mostrar/ocultar si está en el orden correcto",
-    resetAll: "Reiniciar todo a pendientes",
-    evaluateResults: "Evaluar resultados",
-    clearColumn: "Limpiar columna",
-    modalTitle: "Resultados de Evaluación",
-    modalSummaryTitle: "Resumen General",
-    pendingLabel: "Pendientes",
-    totalAccuracyLabel: "Aciertos totales",
-    accuracyLabel: "Aciertos",
-    orderLabel: "Orden",
-    badgeGroupOk: "Grupo: ✓",
-    badgeGroupBad: "Grupo: ✕",
-    badgeOrderOk: "Orden: ✓",
-    badgeOrderBad: "Orden: ✕",
-  },
-});
-
-let currentLang = DEFAULT_LANG;
-
 // Estado parametrizado de ayudas visuales de estudio (solo columnas de fase, nunca PENDING)
 const studyFeedbackState = {
   showGroupCheck: false,
@@ -142,19 +80,12 @@ let pmpTasks = [];
 let pmpGroups = [];
 
 // =========================================================
-// 0. INTERNACIONALIZACIÓN (i18n)
+// 0. ENLACE CON MÓDULO i18n Y DATOS LOCALIZADOS DEL JSON
 // =========================================================
 
-function normalizeLang(lang) {
-  return SUPPORTED_LANGS.includes(lang) ? lang : DEFAULT_LANG;
-}
-
-function getUiText(key) {
-  const dict = UI_TRANSLATIONS[currentLang] || UI_TRANSLATIONS[DEFAULT_LANG];
-  return dict[key] ?? UI_TRANSLATIONS[DEFAULT_LANG][key] ?? "";
-}
-
 function getGroupLabel(groupIdOrObj) {
+  const lang = window.I18n.getLang();
+  const defaultLang = window.I18n.DEFAULT_LANG;
   const groupId =
     typeof groupIdOrObj === "string" ? groupIdOrObj : groupIdOrObj?.id;
   const fallback =
@@ -163,55 +94,25 @@ function getGroupLabel(groupIdOrObj) {
       : groupId;
 
   const localized =
-    pmpRawData?.i18n?.[currentLang]?.groups?.[groupId] ??
-    pmpRawData?.i18n?.[DEFAULT_LANG]?.groups?.[groupId];
+    pmpRawData?.i18n?.[lang]?.groups?.[groupId] ??
+    pmpRawData?.i18n?.[defaultLang]?.groups?.[groupId];
 
   return localized || fallback || "";
 }
 
 function getTaskContent(taskIdOrObj) {
+  const lang = window.I18n.getLang();
+  const defaultLang = window.I18n.DEFAULT_LANG;
   const taskId =
     typeof taskIdOrObj === "string" ? taskIdOrObj : taskIdOrObj?.id;
   const fallback =
     typeof taskIdOrObj === "object" ? taskIdOrObj?.content || taskId : taskId;
 
   const localized =
-    pmpRawData?.i18n?.[currentLang]?.tasks?.[taskId] ??
-    pmpRawData?.i18n?.[DEFAULT_LANG]?.tasks?.[taskId];
+    pmpRawData?.i18n?.[lang]?.tasks?.[taskId] ??
+    pmpRawData?.i18n?.[defaultLang]?.tasks?.[taskId];
 
   return localized || fallback || "";
-}
-
-function aplicarTextosEstaticosIdioma() {
-  document.documentElement.lang = currentLang;
-  document.title = getUiText("pageTitle");
-
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.dataset.i18n;
-    const text = getUiText(key);
-    if (text) el.textContent = text;
-  });
-
-  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-    const key = el.dataset.i18nPlaceholder;
-    const text = getUiText(key);
-    if (text) el.placeholder = text;
-  });
-
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    const key = el.dataset.i18nTitle;
-    const text = getUiText(key);
-    if (text) el.title = text;
-  });
-
-  if (langToggleBtn) {
-    langToggleBtn.textContent =
-      currentLang === "en"
-        ? UI_TRANSLATIONS.en.toggleBtnLabel
-        : UI_TRANSLATIONS.es.toggleBtnLabel;
-    langToggleBtn.title =
-      currentLang === "en" ? getUiText("switchToEs") : getUiText("switchToEn");
-  }
 }
 
 function actualizarTextosTareasEnDom() {
@@ -224,8 +125,8 @@ function actualizarTextosTareasEnDom() {
 }
 
 function cambiarIdioma(nextLang, { persist = true } = {}) {
-  currentLang = normalizeLang(nextLang);
-  aplicarTextosEstaticosIdioma();
+  window.I18n.setLang(nextLang);
+  window.I18n.applyStaticTranslations(langToggleBtn);
   actualizarTextosTareasEnDom();
   renderGroupHeaders();
   actualizarContadoresColumnas();
@@ -243,7 +144,7 @@ function cambiarIdioma(nextLang, { persist = true } = {}) {
 
 if (langToggleBtn) {
   langToggleBtn.addEventListener("click", () => {
-    const nextLang = currentLang === "en" ? "es" : "en";
+    const nextLang = window.I18n.getLang() === "en" ? "es" : "en";
     cambiarIdioma(nextLang, { persist: true });
   });
 }
@@ -357,7 +258,9 @@ function renderizarIndicadoresEstudio(feedbackState = studyFeedbackState) {
         const grupoOk = item.dataset.correctGroup === groupId;
         container.appendChild(
           crearBadgeEstudio(
-            grupoOk ? getUiText("badgeGroupOk") : getUiText("badgeGroupBad"),
+            grupoOk
+              ? window.I18n.t("badgeGroupOk")
+              : window.I18n.t("badgeGroupBad"),
             grupoOk
           )
         );
@@ -371,7 +274,9 @@ function renderizarIndicadoresEstudio(feedbackState = studyFeedbackState) {
         );
         container.appendChild(
           crearBadgeEstudio(
-            ordenOk ? getUiText("badgeOrderOk") : getUiText("badgeOrderBad"),
+            ordenOk
+              ? window.I18n.t("badgeOrderOk")
+              : window.I18n.t("badgeOrderBad"),
             ordenOk
           )
         );
@@ -427,7 +332,7 @@ function guardarEstadoTablero(storageConfig = STORAGE_CONFIG) {
     const filterInputEl = document.getElementById("task-filter");
     const payload = {
       version: 2,
-      lang: currentLang,
+      lang: window.I18n.getLang(),
       columns: obtenerOrdenActualColumnas(),
       filterText: filterInputEl ? filterInputEl.value : "",
       undoHistory: storageConfig.saveUndoHistory ? undoHistoryStack : [],
@@ -455,7 +360,7 @@ function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
     if (!saved || typeof saved !== "object" || !saved.columns) return false;
 
     if (saved.lang) {
-      currentLang = normalizeLang(saved.lang);
+      window.I18n.setLang(saved.lang);
     }
 
     const validIds = new Set(pmpTasks.map((t) => t.id));
@@ -515,25 +420,30 @@ function restaurarEstadoTablero(storageConfig = STORAGE_CONFIG) {
   }
 }
 
-// 2. Carga inicial de datos
+// 2. Carga inicial de traducciones de UI y datos PMP
 async function loadPmpData() {
   try {
-    aplicarTextosEstaticosIdioma();
-    const response = await fetch("./src/data/pmp_data.json");
-    const data = await response.json();
+    const [, pmpResponse] = await Promise.all([
+      window.I18n.loadTranslations("./src/data/ui_translations.json"),
+      fetch("./src/data/pmp_data.json"),
+    ]);
+
+    const data = await pmpResponse.json();
     pmpRawData = data;
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
+
+    window.I18n.applyStaticTranslations(langToggleBtn);
     renderGroupHeaders();
     renderPendingTasks({ persist: false });
     restaurarEstadoTablero();
-    aplicarTextosEstaticosIdioma();
+    window.I18n.applyStaticTranslations(langToggleBtn);
     actualizarTextosTareasEnDom();
     renderGroupHeaders();
     actualizarContadoresColumnas();
     actualizarPuntuacionesTablero();
   } catch (error) {
-    console.error("Error cargando el JSON:", error);
+    console.error("Error cargando los datos:", error);
   }
 }
 
@@ -557,7 +467,7 @@ function renderGroupHeaders() {
 function actualizarContadoresColumnas() {
   const pendingTitle = document.querySelector("#pending .col-header h3");
   if (pendingTitle) {
-    const basePending = getUiText("pendingTitle");
+    const basePending = window.I18n.t("pendingTitle");
     pendingTitle.dataset.baseTitle = basePending;
     const cantidadPending = pendingColumn.querySelectorAll(".item").length;
     pendingTitle.innerHTML = `${basePending} <span class="col-count">(${cantidadPending})</span>`;
@@ -693,9 +603,9 @@ function resetAllCompleted() {
   const todosLosStats = document.querySelectorAll(".stats-row");
   todosLosStats.forEach((row) => {
     if (row.id === "stats-completed") {
-      row.innerHTML = `${getUiText("pendingLabel")}: <span class="stat-val">0%</span> | ${getUiText("totalAccuracyLabel")}: <span class="stat-val">0%</span>`;
+      row.innerHTML = `${window.I18n.t("pendingLabel")}: <span class="stat-val">0%</span> | ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val">0%</span>`;
     } else {
-      row.innerHTML = `${getUiText("accuracyLabel")}: <span class="stat-val">0%</span> | ${getUiText("orderLabel")}: <span class="stat-val">0%</span>`;
+      row.innerHTML = `${window.I18n.t("accuracyLabel")}: <span class="stat-val">0%</span> | ${window.I18n.t("orderLabel")}: <span class="stat-val">0%</span>`;
     }
   });
 
@@ -1056,10 +966,10 @@ function actualizarPuntuacionesTablero() {
     const statsFase = document.getElementById(`stats-${id}`);
     if (statsFase) {
       statsFase.innerHTML = `
-        ${getUiText("accuracyLabel")}: <span class="stat-val ${getClaseColor(
+        ${window.I18n.t("accuracyLabel")}: <span class="stat-val ${getClaseColor(
           pctAciertos
         )}">${pctAciertos}%</span> | 
-        ${getUiText("orderLabel")}: <span class="stat-val ${getClaseColor(
+        ${window.I18n.t("orderLabel")}: <span class="stat-val ${getClaseColor(
           pctOrden
         )}">${pctOrden}%</span>
       `;
@@ -1078,8 +988,8 @@ function actualizarPuntuacionesTablero() {
   const statsGlobal = document.getElementById("stats-completed");
   if (statsGlobal) {
     statsGlobal.innerHTML = `
-      ${getUiText("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
-      ${getUiText("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
+      ${window.I18n.t("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
+      ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
         pctGlobal
       )}">${pctGlobal}%</span>
     `;
@@ -1161,10 +1071,10 @@ function evaluarProgreso() {
     const statsFase = document.getElementById(`stats-${id}`);
     if (statsFase) {
       statsFase.innerHTML = `
-        ${getUiText("accuracyLabel")}: <span class="stat-val ${getClaseColor(
+        ${window.I18n.t("accuracyLabel")}: <span class="stat-val ${getClaseColor(
           pctAciertosGrupo
         )}">${pctAciertosGrupo}%</span> | 
-        ${getUiText("orderLabel")}: <span class="stat-val ${getClaseColor(
+        ${window.I18n.t("orderLabel")}: <span class="stat-val ${getClaseColor(
           pctOrden
         )}">${pctOrden}%</span>
       `;
@@ -1174,11 +1084,11 @@ function evaluarProgreso() {
       <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
           <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
           <div class="grupo-data-line" style="font-size: 0.9rem;">
-              <span>${getUiText("accuracyLabel")}: <strong class="${getClaseColor(
+              <span>${window.I18n.t("accuracyLabel")}: <strong class="${getClaseColor(
                 pctAciertosGrupo
               )}">${pctAciertosGrupo}%</strong></span>
               <span style="margin: 0 10px; color: #ccc;">|</span>
-              <span>${getUiText("orderLabel")}: <strong class="${getClaseColor(
+              <span>${window.I18n.t("orderLabel")}: <strong class="${getClaseColor(
                 pctOrden
               )}">${pctOrden}%</strong></span>
           </div>
@@ -1193,8 +1103,8 @@ function evaluarProgreso() {
   const statsGlobal = document.getElementById("stats-completed");
   if (statsGlobal) {
     statsGlobal.innerHTML = `
-      ${getUiText("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
-      ${getUiText("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
+      ${window.I18n.t("pendingLabel")}: <span class="stat-val">${pctPending}%</span> | 
+      ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val ${getClaseColor(
         pctGlobal
       )}">${pctGlobal}%</span>
     `;
@@ -1202,10 +1112,10 @@ function evaluarProgreso() {
 
   const resumenGlobalHTML = `
     <div class="resultado-global-modal" style="background: #f4f5f7; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-        <p style="margin: 0; font-weight: bold; color: #5e6c84; text-transform: uppercase; font-size: 0.75rem;">${getUiText("modalSummaryTitle")}</p>
+        <p style="margin: 0; font-weight: bold; color: #5e6c84; text-transform: uppercase; font-size: 0.75rem;">${window.I18n.t("modalSummaryTitle")}</p>
         <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 1.1rem;">
-            <span>${getUiText("pendingLabel")}: <strong>${pctPending}%</strong></span>
-            <span>${getUiText("totalAccuracyLabel")}: <strong class="${getClaseColor(
+            <span>${window.I18n.t("pendingLabel")}: <strong>${pctPending}%</strong></span>
+            <span>${window.I18n.t("totalAccuracyLabel")}: <strong class="${getClaseColor(
               pctGlobal
             )}">${pctGlobal}%</strong></span>
         </div>
