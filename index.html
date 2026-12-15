@@ -3,18 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Project Management Processes</title>
+    <title data-i18n="pageTitle">Project Management Processes</title>
     <link rel="stylesheet" href="./src/css/style.css" />
   </head>
   <body>
     <div class="contenedor">
       <div class="columna" id="pending">
         <div class="col-header">
-          <h3>PENDING</h3>
+          <h3 data-i18n="pendingTitle">PENDING</h3>
           <button
+            type="button"
             id="shuffle-btn"
             class="btn-icon-shuffle"
             title="Shuffle tasks"
+            data-i18n-title="shuffleTasks"
           >
             <span class="icon-shuffle" aria-hidden="true"></span>
           </button>
@@ -25,12 +27,15 @@
             type="text"
             id="task-filter"
             placeholder="Filter tasks..."
+            data-i18n-placeholder="filterPlaceholder"
             class="filter-input"
           />
           <button
+            type="button"
             id="clear-filter"
             class="btn-clear-input"
             title="Clear search"
+            data-i18n-title="clearSearch"
           >
             &times;
           </button>
@@ -40,45 +45,64 @@
       <div class="super-columna" id="completed">
         <div class="col-header-container">
           <div class="title-row">
-            <h2>COMPLETED</h2>
+            <h2 data-i18n="completedTitle">COMPLETED</h2>
             <div class="global-controls">
               <button
+                type="button"
+                id="lang-toggle-btn"
+                class="btn-icon-shuffle btn-lang"
+                title="Switch to Spanish"
+                data-i18n-title="switchToEs"
+                aria-label="Switch language"
+              >
+                EN
+              </button>
+
+              <button
+                type="button"
                 id="toggle-group-check-btn"
                 class="btn-icon-shuffle"
-                title="Mostrar/ocultar si está en el grupo correcto"
+                title="Show/hide whether in the correct group"
+                data-i18n-title="toggleGroupCheck"
                 aria-pressed="false"
               >
                 <span class="icon-group-order-check-btn" aria-hidden="true"></span>
               </button>
 
               <button
+                type="button"
                 id="toggle-order-check-btn"
                 class="btn-icon-shuffle"
-                title="Mostrar/ocultar si está en el orden correcto"
+                title="Show/hide whether in the correct order"
+                data-i18n-title="toggleOrderCheck"
                 aria-pressed="false"
               >
                 <span class="icon-toggle-order-check-btn" aria-hidden="true"></span>
               </button>
 
               <button
+                type="button"
                 id="reset-all-btn"
                 class="btn-icon-shuffle"
                 title="Reset all to pending"
+                data-i18n-title="resetAll"
               >
                 <span class="icon-clear-column" aria-hidden="true"></span>
               </button>
 
               <button
+                type="button"
                 id="evaluate-btn"
                 class="btn-icon-shuffle"
                 title="Evaluate results"
+                data-i18n-title="evaluateResults"
               >
                 <span class="icon-evaluate-btn" aria-hidden="true"></span>
               </button>
             </div>
           </div>
-          <div class="stats-row" id="stats-completed">
-            Pendientes: <span class="stat-val">0%</span> | Aciertos totales:
+          <div class="stats-row" id="stats-completed" data-i18n-html="statsCompleted">
+            Pending: <span class="stat-val">0%</span> | Total accuracy:
             <span class="stat-val">0%</span>
           </div>
         </div>
@@ -87,17 +111,19 @@
           <div class="columna" id="initiating">
             <div class="col-header-container">
               <div class="title-row">
-                <h3>INITIATING</h3>
+                <h3 data-i18n="groupInitiating">INITIATING</h3>
                 <button
+                  type="button"
                   class="btn-clear-column"
                   onclick="clearToPending('initiating')"
                   title="Clear column"
+                  data-i18n-title="clearColumn"
                 >
                   <span class="icon-clear-column" aria-hidden="true"></span>
                 </button>
               </div>
-              <div class="stats-row" id="stats-initiating">
-                Aciertos: <span class="stat-val">0%</span> | Orden:
+              <div class="stats-row" id="stats-initiating" data-i18n-html="statsGroup">
+                Accuracy: <span class="stat-val">0%</span> | Order:
                 <span class="stat-val">0%</span>
               </div>
             </div>
@@ -106,17 +132,19 @@
           <div class="columna" id="planning">
             <div class="col-header-container">
               <div class="title-row">
-                <h3>PLANNING</h3>
+                <h3 data-i18n="groupPlanning">PLANNING</h3>
                 <button
+                  type="button"
                   class="btn-clear-column"
                   onclick="clearToPending('planning')"
                   title="Clear column"
+                  data-i18n-title="clearColumn"
                 >
                   <span class="icon-clear-column" aria-hidden="true"></span>
                 </button>
               </div>
-              <div class="stats-row" id="stats-planning">
-                Aciertos: <span class="stat-val">0%</span> | Orden:
+              <div class="stats-row" id="stats-planning" data-i18n-html="statsGroup">
+                Accuracy: <span class="stat-val">0%</span> | Order:
                 <span class="stat-val">0%</span>
               </div>
             </div>
@@ -125,17 +153,19 @@
           <div class="columna" id="executing">
             <div class="col-header-container">
               <div class="title-row">
-                <h3>EXECUTING</h3>
+                <h3 data-i18n="groupExecuting">EXECUTING</h3>
                 <button
+                  type="button"
                   class="btn-clear-column"
                   onclick="clearToPending('executing')"
                   title="Clear column"
+                  data-i18n-title="clearColumn"
                 >
                   <span class="icon-clear-column" aria-hidden="true"></span>
                 </button>
               </div>
-              <div class="stats-row" id="stats-executing">
-                Aciertos: <span class="stat-val">0%</span> | Orden:
+              <div class="stats-row" id="stats-executing" data-i18n-html="statsGroup">
+                Accuracy: <span class="stat-val">0%</span> | Order:
                 <span class="stat-val">0%</span>
               </div>
             </div>
@@ -144,17 +174,19 @@
           <div class="columna" id="monitoring">
             <div class="col-header-container">
               <div class="title-row">
-                <h3>MONITORING & CONTROLLING</h3>
+                <h3 data-i18n="groupMonitoring">MONITORING & CONTROLLING</h3>
                 <button
+                  type="button"
                   class="btn-clear-column"
                   onclick="clearToPending('monitoring')"
                   title="Clear column"
+                  data-i18n-title="clearColumn"
                 >
                   <span class="icon-clear-column" aria-hidden="true"></span>
                 </button>
               </div>
-              <div class="stats-row" id="stats-monitoring">
-                Aciertos: <span class="stat-val">0%</span> | Orden:
+              <div class="stats-row" id="stats-monitoring" data-i18n-html="statsGroup">
+                Accuracy: <span class="stat-val">0%</span> | Order:
                 <span class="stat-val">0%</span>
               </div>
             </div>
@@ -163,17 +195,19 @@
           <div class="columna" id="closing">
             <div class="col-header-container">
               <div class="title-row">
-                <h3>CLOSING</h3>
+                <h3 data-i18n="groupClosing">CLOSING</h3>
                 <button
+                  type="button"
                   class="btn-clear-column"
                   onclick="clearToPending('closing')"
                   title="Clear column"
+                  data-i18n-title="clearColumn"
                 >
                   <span class="icon-clear-column" aria-hidden="true"></span>
                 </button>
               </div>
-              <div class="stats-row" id="stats-closing">
-                Aciertos: <span class="stat-val">0%</span> | Orden:
+              <div class="stats-row" id="stats-closing" data-i18n-html="statsGroup">
+                Accuracy: <span class="stat-val">0%</span> | Order:
                 <span class="stat-val">0%</span>
               </div>
             </div>
@@ -185,7 +219,7 @@
     <div id="modal-evaluacion" class="modal">
       <div class="modal-content">
         <span class="close-modal">&times;</span>
-        <h2>Resultados de Evaluación</h2>
+        <h2 data-i18n="modalTitle">Evaluation Results</h2>
         <hr />
         <div id="resultados-lista"></div>
       </div>
