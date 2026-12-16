@@ -1,8 +1,36 @@
 /**
- * script.js - Orquestador principal de la gestión de procesos PMP
+ * script.js - Orquestador principal de la gestión de procesos PMP (ES module)
  * Coordina i18n, persistencia, interacciones del tablero, puntuaciones,
- * ayudas de estudio, modal de evaluación y filtro de búsqueda.
+ * ayudas de estudio, modal de evaluación y filtro de búsqueda mediante imports ES6.
  */
+
+import {
+  DEFAULT_LANG,
+  loadTranslations,
+  t,
+  getLang,
+  setLang,
+  applyStaticTranslations,
+} from "./i18n.js";
+import {
+  guardarEstadoTablero as guardarEstadoStorage,
+  restaurarEstadoTablero as restaurarEstadoStorage,
+} from "./storage.js";
+import {
+  init as initBoardInteractions,
+  limpiarActividadSenalada,
+  limpiarHistorialDeshacer,
+  getUndoHistory,
+  setUndoHistory,
+} from "./board-interactions.js";
+import {
+  init as initScoringAndStudy,
+  getStudyFeedbackState,
+  setStudyFeedbackState,
+  renderizarIndicadoresEstudio,
+  actualizarPuntuacionesTablero,
+  evaluarProgreso,
+} from "./scoring-and-study.js";
 
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
@@ -30,8 +58,7 @@ let pmpGroups = [];
 // =========================================================
 
 function getGroupLabel(groupIdOrObj) {
-  const lang = window.I18n.getLang();
-  const defaultLang = window.I18n.DEFAULT_LANG;
+  const lang = getLang();
   const groupId =
     typeof groupIdOrObj === "string" ? groupIdOrObj : groupIdOrObj?.id;
   const fallback =
@@ -41,14 +68,13 @@ function getGroupLabel(groupIdOrObj) {
 
   const localized =
     pmpRawData?.i18n?.[lang]?.groups?.[groupId] ??
-    pmpRawData?.i18n?.[defaultLang]?.groups?.[groupId];
+    pmpRawData?.i18n?.[DEFAULT_LANG]?.groups?.[groupId];
 
   return localized || fallback || "";
 }
 
 function getTaskContent(taskIdOrObj) {
-  const lang = window.I18n.getLang();
-  const defaultLang = window.I18n.DEFAULT_LANG;
+  const lang = getLang();
   const taskId =
     typeof taskIdOrObj === "string" ? taskIdOrObj : taskIdOrObj?.id;
   const fallback =
@@ -56,7 +82,7 @@ function getTaskContent(taskIdOrObj) {
 
   const localized =
     pmpRawData?.i18n?.[lang]?.tasks?.[taskId] ??
-    pmpRawData?.i18n?.[defaultLang]?.tasks?.[taskId];
+    pmpRawData?.i18n?.[DEFAULT_LANG]?.tasks?.[taskId];
 
   return localized || fallback || "";
 }
@@ -78,16 +104,16 @@ function actualizarTextosTareasEnDom() {
 }
 
 function cambiarIdioma(nextLang, { persist = true } = {}) {
-  window.I18n.setLang(nextLang);
-  window.I18n.applyStaticTranslations(langToggleBtn);
+  setLang(nextLang);
+  applyStaticTranslations(langToggleBtn);
   actualizarTextosTareasEnDom();
   renderGroupHeaders();
   actualizarContadoresColumnas();
-  window.ScoringAndStudy.actualizarPuntuacionesTablero();
-  window.ScoringAndStudy.renderizarIndicadoresEstudio();
+  actualizarPuntuacionesTablero();
+  renderizarIndicadoresEstudio();
 
   if (modal && modal.style.display === "block") {
-    window.ScoringAndStudy.evaluarProgreso();
+    evaluarProgreso();
   }
 
   if (persist) {
@@ -97,7 +123,7 @@ function cambiarIdioma(nextLang, { persist = true } = {}) {
 
 if (langToggleBtn) {
   langToggleBtn.addEventListener("click", () => {
-    const nextLang = window.I18n.getLang() === "en" ? "es" : "en";
+    const nextLang = getLang() === "en" ? "es" : "en";
     cambiarIdioma(nextLang, { persist: true });
   });
 }
@@ -107,36 +133,36 @@ if (langToggleBtn) {
 // =========================================================
 
 function guardarEstadoTablero() {
-  return window.BoardStorage.guardarEstadoTablero({
+  return guardarEstadoStorage({
     pendingColumnId: "pending",
     phaseColumnIds: getPhaseColumnIds(),
-    lang: window.I18n.getLang(),
+    lang: getLang(),
     filterInputId: "task-filter",
-    undoHistory: window.BoardInteractions.getUndoHistory(),
-    studyFeedback: window.ScoringAndStudy.getStudyFeedbackState(),
+    undoHistory: getUndoHistory(),
+    studyFeedback: getStudyFeedbackState(),
   });
 }
 
 function restaurarEstadoTablero() {
-  const restored = window.BoardStorage.restaurarEstadoTablero({
+  const restored = restaurarEstadoStorage({
     tasks: pmpTasks,
     pendingColumn,
     filterInputId: "task-filter",
     clearFilterBtnId: "clear-filter",
-    onApplyLang: (savedLang) => window.I18n.setLang(savedLang),
+    onApplyLang: (savedLang) => setLang(savedLang),
   });
 
   if (!restored) return false;
 
-  window.BoardInteractions.setUndoHistory(restored.undoHistory);
-  window.ScoringAndStudy.setStudyFeedbackState(restored.studyFeedback);
+  setUndoHistory(restored.undoHistory);
+  setStudyFeedbackState(restored.studyFeedback);
   return true;
 }
 
 async function loadPmpData() {
   try {
     const [, pmpResponse] = await Promise.all([
-      window.I18n.loadTranslations("./src/data/ui_translations.json"),
+      loadTranslations("./src/data/ui_translations.json"),
       fetch("./src/data/pmp_data.json"),
     ]);
 
@@ -145,18 +171,18 @@ async function loadPmpData() {
     pmpTasks = data.tasks || [];
     pmpGroups = data.groups || [];
 
-    window.BoardInteractions.init({
+    initBoardInteractions({
       pendingColumn,
       columnas,
       getPhaseColumnIds,
       onBoardChanged: () => {
         actualizarContadoresColumnas();
-        window.ScoringAndStudy.actualizarPuntuacionesTablero();
+        actualizarPuntuacionesTablero();
       },
       onStatePersist: guardarEstadoTablero,
     });
 
-    window.ScoringAndStudy.init({
+    initScoringAndStudy({
       pendingColumn,
       toggleGroupCheckBtn,
       toggleOrderCheckBtn,
@@ -171,15 +197,15 @@ async function loadPmpData() {
       onStatePersist: guardarEstadoTablero,
     });
 
-    window.I18n.applyStaticTranslations(langToggleBtn);
+    applyStaticTranslations(langToggleBtn);
     renderGroupHeaders();
     renderPendingTasks({ persist: false });
     restaurarEstadoTablero();
-    window.I18n.applyStaticTranslations(langToggleBtn);
+    applyStaticTranslations(langToggleBtn);
     actualizarTextosTareasEnDom();
     renderGroupHeaders();
     actualizarContadoresColumnas();
-    window.ScoringAndStudy.actualizarPuntuacionesTablero();
+    actualizarPuntuacionesTablero();
   } catch (error) {
     console.error("Error cargando los datos:", error);
   }
@@ -207,7 +233,7 @@ function renderGroupHeaders() {
 function actualizarContadoresColumnas() {
   const pendingTitle = document.querySelector("#pending .col-header h3");
   if (pendingTitle) {
-    const basePending = window.I18n.t("pendingTitle");
+    const basePending = t("pendingTitle");
     pendingTitle.dataset.baseTitle = basePending;
     const cantidadPending = pendingColumn.querySelectorAll(".item").length;
     pendingTitle.innerHTML = `${basePending} <span class="col-count">(${cantidadPending})</span>`;
@@ -241,8 +267,8 @@ function shuffle(array) {
 function renderPendingTasks({ persist = true } = {}) {
   if (pmpTasks.length === 0) return;
 
-  window.BoardInteractions.limpiarActividadSenalada();
-  window.BoardInteractions.limpiarHistorialDeshacer();
+  limpiarActividadSenalada();
+  limpiarHistorialDeshacer();
 
   const pendingItems = pendingColumn.querySelectorAll(".item");
   pendingItems.forEach((item) => item.remove());
@@ -259,7 +285,7 @@ function renderPendingTasks({ persist = true } = {}) {
   });
 
   actualizarContadoresColumnas();
-  window.ScoringAndStudy.renderizarIndicadoresEstudio();
+  renderizarIndicadoresEstudio();
   if (persist) {
     guardarEstadoTablero();
   }
@@ -284,7 +310,7 @@ function clearToPending(columnId) {
   shuffledItems.forEach((item) => pendingColumn.appendChild(item));
 
   actualizarContadoresColumnas();
-  window.ScoringAndStudy.actualizarPuntuacionesTablero();
+  actualizarPuntuacionesTablero();
   guardarEstadoTablero();
 }
 
@@ -302,7 +328,7 @@ function resetAllCompleted() {
 
   if (itemsToReturn.length === 0) return;
 
-  window.BoardInteractions.limpiarHistorialDeshacer();
+  limpiarHistorialDeshacer();
 
   const currentPending = Array.from(pendingColumn.querySelectorAll(".item"));
   const totalToShuffle = [...itemsToReturn, ...currentPending];
@@ -315,14 +341,14 @@ function resetAllCompleted() {
   const todosLosStats = document.querySelectorAll(".stats-row");
   todosLosStats.forEach((row) => {
     if (row.id === "stats-completed") {
-      row.innerHTML = `${window.I18n.t("pendingLabel")}: <span class="stat-val">0%</span> | ${window.I18n.t("totalAccuracyLabel")}: <span class="stat-val">0%</span>`;
+      row.innerHTML = `${t("pendingLabel")}: <span class="stat-val">0%</span> | ${t("totalAccuracyLabel")}: <span class="stat-val">0%</span>`;
     } else {
-      row.innerHTML = `${window.I18n.t("accuracyLabel")}: <span class="stat-val">0%</span> | ${window.I18n.t("orderLabel")}: <span class="stat-val">0%</span>`;
+      row.innerHTML = `${t("accuracyLabel")}: <span class="stat-val">0%</span> | ${t("orderLabel")}: <span class="stat-val">0%</span>`;
     }
   });
 
   actualizarContadoresColumnas();
-  window.ScoringAndStudy.actualizarPuntuacionesTablero();
+  actualizarPuntuacionesTablero();
   guardarEstadoTablero();
 }
 
