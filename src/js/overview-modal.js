@@ -1,10 +1,11 @@
 /**
- * overview-modal.js - Pantalla de referencia ordenada de las 5 etapas (ES module)
- * Despliega en el idioma activo todas las fases en su secuencia maestra,
- * indicando cuáles actividades ya están ubicadas en su fase correcta y cuáles faltan.
+ * overview-modal.js - Pantalla de referencia paralela y ordenada de las 5 etapas (ES module)
+ * Despliega en el idioma activo las 5 fases en paralelo con su secuencia maestra,
+ * indicando si cada actividad está ubicada en su grupo y si cumple el orden correcto.
  */
 
 import { t } from "./i18n.js";
+import { evaluarOrdenItemEnSecuencia } from "./scoring-and-study.js";
 
 let deps = {
   overviewBtn: null,
@@ -23,15 +24,27 @@ let deps = {
       : String(task || ""),
 };
 
-function obtenerIdsUbicadosEnSuFase(groupId) {
+function obtenerEstadoElementosEnFase(groupId, secuenciaMaestra) {
   const col = document.getElementById(groupId);
-  if (!col) return new Set();
+  const placedSet = new Set();
+  const orderOkSet = new Set();
 
-  return new Set(
-    Array.from(col.querySelectorAll(".item"))
-      .filter((item) => item.dataset.correctGroup === groupId)
-      .map((item) => item.id)
-  );
+  if (!col) {
+    return { placedSet, orderOkSet };
+  }
+
+  const itemsEnColumna = Array.from(col.querySelectorAll(".item"));
+  itemsEnColumna.forEach((item, indexEnColumna) => {
+    const esGrupoCorrecto = item.dataset.correctGroup === groupId;
+    if (esGrupoCorrecto) {
+      placedSet.add(item.id);
+      if (evaluarOrdenItemEnSecuencia(item, indexEnColumna, secuenciaMaestra)) {
+        orderOkSet.add(item.id);
+      }
+    }
+  });
+
+  return { placedSet, orderOkSet };
 }
 
 export function renderOverviewBoard() {
@@ -45,9 +58,14 @@ export function renderOverviewBoard() {
   groups.forEach((group) => {
     const groupId = group.id;
     const phaseTasks = tasks.filter((task) => task.group === groupId);
-    const placedIds = obtenerIdsUbicadosEnSuFase(groupId);
+    const secuenciaMaestra = phaseTasks.map((task) => task.id);
+    const { placedSet, orderOkSet } = obtenerEstadoElementosEnFase(
+      groupId,
+      secuenciaMaestra
+    );
+
     const placedCount = phaseTasks.filter((task) =>
-      placedIds.has(task.id)
+      placedSet.has(task.id)
     ).length;
 
     const colSection = document.createElement("section");
@@ -71,7 +89,8 @@ export function renderOverviewBoard() {
     list.className = "overview-task-list";
 
     phaseTasks.forEach((task, idx) => {
-      const isPlaced = placedIds.has(task.id);
+      const isPlaced = placedSet.has(task.id);
+      const isOrderOk = isPlaced && orderOkSet.has(task.id);
 
       const li = document.createElement("li");
       li.className = `overview-task-item ${
@@ -85,16 +104,31 @@ export function renderOverviewBoard() {
       stepSpan.className = "overview-task-step";
       stepSpan.textContent = `#${idx + 1}`;
 
-      const statusSpan = document.createElement("span");
-      statusSpan.className = isPlaced
-        ? "overview-task-status--placed"
-        : "overview-task-status--missing";
-      statusSpan.textContent = isPlaced
+      const badgesRow = document.createElement("div");
+      badgesRow.className = "overview-task-badges";
+
+      const groupPill = document.createElement("span");
+      groupPill.className = `overview-pill ${
+        isPlaced ? "overview-pill--ok" : "overview-pill--missing"
+      }`;
+      groupPill.textContent = isPlaced
         ? t("overviewStatusPlaced") || "Placed ✓"
         : t("overviewStatusMissing") || "Missing";
+      badgesRow.appendChild(groupPill);
+
+      if (isPlaced) {
+        const orderPill = document.createElement("span");
+        orderPill.className = `overview-pill ${
+          isOrderOk ? "overview-pill--ok" : "overview-pill--bad"
+        }`;
+        orderPill.textContent = isOrderOk
+          ? t("overviewOrderOk") || "Order ✓"
+          : t("overviewOrderBad") || "Order ✕";
+        badgesRow.appendChild(orderPill);
+      }
 
       topRow.appendChild(stepSpan);
-      topRow.appendChild(statusSpan);
+      topRow.appendChild(badgesRow);
 
       const contentDiv = document.createElement("div");
       contentDiv.textContent = deps.getTaskContent(task);
@@ -139,7 +173,10 @@ export function init({
   deps = {
     overviewBtn: overviewBtn || document.getElementById("overview-btn"),
     modal: modal || document.getElementById("modal-overview"),
-    closeBtn: closeBtn || document.querySelector(".close-overview-modal"),
+    closeBtn:
+      closeBtn ||
+      document.querySelector("#modal-overview .close-overview-modal") ||
+      document.querySelector("#modal-overview .close-modal"),
     gridContainer:
       gridContainer || document.getElementById("overview-phases-grid"),
     getTasks: typeof getTasks === "function" ? getTasks : () => [],
@@ -157,12 +194,18 @@ export function init({
   }
 
   if (deps.closeBtn) {
-    deps.closeBtn.addEventListener("click", closeOverviewModal);
+    deps.closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeOverviewModal();
+    });
   }
 
   if (deps.modal) {
-    window.addEventListener("click", (e) => {
-      if (e.target === deps.modal) {
+    deps.modal.addEventListener("click", (e) => {
+      if (
+        e.target === deps.modal ||
+        e.target.closest(".close-overview-modal, .close-modal")
+      ) {
         closeOverviewModal();
       }
     });

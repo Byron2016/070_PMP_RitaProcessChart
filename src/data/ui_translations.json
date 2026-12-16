@@ -28,7 +28,9 @@
     "overviewModalTitle": "Master Sequence by Phase (5 Stages)",
     "overviewModalSubtitle": "Ordered reference in the active language showing placed vs. missing tasks.",
     "overviewStatusPlaced": "Placed ✓",
-    "overviewStatusMissing": "Missing"
+    "overviewStatusMissing": "Missing",
+    "overviewOrderOk": "Order ✓",
+    "overviewOrderBad": "Order ✕"
   },
   "es": {
     "pageTitle": "Procesos de Dirección de Proyectos",
@@ -59,6 +61,8 @@
     "overviewModalTitle": "Secuencia Maestra por Etapa (5 Fases)",
     "overviewModalSubtitle": "Referencia ordenada en el idioma activo indicando actividades ubicadas y faltantes.",
     "overviewStatusPlaced": "Ubicada ✓",
-    "overviewStatusMissing": "Faltante"
+    "overviewStatusMissing": "Faltante",
+    "overviewOrderOk": "Orden ✓",
+    "overviewOrderBad": "Orden ✕"
   }
 }
