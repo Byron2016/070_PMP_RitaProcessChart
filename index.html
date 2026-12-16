@@ -99,6 +99,25 @@
               >
                 <span class="icon-evaluate-btn" aria-hidden="true"></span>
               </button>
+              <button
+                id="overview-btn"
+                class="icon-btn"
+                data-i18n-title="overviewTooltip"
+                title="View master sequence by phase"
+                >
+                <div id="modal-overview" class="modal" aria-hidden="true">
+                  <div class="modal-content modal-overview-content">
+                    <div class="modal-overview-header">
+                      <h2 data-i18n="overviewModalTitle">Master Sequence by Phase</h2>
+                      <span class="close-overview-modal close-modal" title="Close">&times;</span>
+                    </div>
+                    <p class="modal-overview-subtitle" data-i18n="overviewModalSubtitle">
+                      Complete ordered reference of all 5 process groups and missing activities.
+                    </p>
+                    <div id="overview-phases-grid" class="overview-phases-grid"></div>
+                  </div>
+                </div>
+              </button>
             </div>
           </div>
           <div class="stats-row" id="stats-completed" data-i18n-html="statsCompleted">

@@ -23,7 +23,12 @@
     "badgeGroupOk": "Group: ✓",
     "badgeGroupBad": "Group: ✕",
     "badgeOrderOk": "Order: ✓",
-    "badgeOrderBad": "Order: ✕"
+    "badgeOrderBad": "Order: ✕",
+    "overviewTooltip": "View all 5 phases in order",
+    "overviewModalTitle": "Master Sequence by Phase (5 Stages)",
+    "overviewModalSubtitle": "Ordered reference in the active language showing placed vs. missing tasks.",
+    "overviewStatusPlaced": "Placed ✓",
+    "overviewStatusMissing": "Missing"
   },
   "es": {
     "pageTitle": "Procesos de Dirección de Proyectos",
@@ -49,6 +54,11 @@
     "badgeGroupOk": "Grupo: ✓",
     "badgeGroupBad": "Grupo: ✕",
     "badgeOrderOk": "Orden: ✓",
-    "badgeOrderBad": "Orden: ✕"
+    "badgeOrderBad": "Orden: ✕",
+    "overviewTooltip": "Ver las 5 etapas ordenadas",
+    "overviewModalTitle": "Secuencia Maestra por Etapa (5 Fases)",
+    "overviewModalSubtitle": "Referencia ordenada en el idioma activo indicando actividades ubicadas y faltantes.",
+    "overviewStatusPlaced": "Ubicada ✓",
+    "overviewStatusMissing": "Faltante"
   }
 }

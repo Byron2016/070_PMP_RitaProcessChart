@@ -31,6 +31,11 @@ import {
   actualizarPuntuacionesTablero,
   evaluarProgreso,
 } from "./scoring-and-study.js";
+import {
+  init as initOverviewModal,
+  renderOverviewBoard,
+  isOverviewModalOpen,
+} from "./overview-modal.js";
 
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
@@ -48,6 +53,13 @@ const resultadosLista = document.getElementById("resultados-lista");
 
 const filterInput = document.getElementById("task-filter");
 const clearFilterBtn = document.getElementById("clear-filter");
+
+// Constantes para modal inicio
+const overviewBtn = document.getElementById("overview-btn");
+const overviewModal = document.getElementById("modal-overview");
+const closeOverviewModalBtn = document.querySelector(".close-overview-modal");
+const overviewPhasesGrid = document.getElementById("overview-phases-grid");
+// Constantes para modal fin
 
 let pmpRawData = null;
 let pmpTasks = [];
@@ -118,6 +130,10 @@ function cambiarIdioma(nextLang, { persist = true } = {}) {
 
   if (persist) {
     guardarEstadoTablero();
+  }
+
+  if (isOverviewModalOpen()) {
+    renderOverviewBoard();
   }
 }
 
@@ -195,6 +211,17 @@ async function loadPmpData() {
       getPhaseColumnIds,
       getGroupLabel,
       onStatePersist: guardarEstadoTablero,
+    });
+
+    initOverviewModal({
+      overviewBtn,
+      modal: overviewModal,
+      closeBtn: closeOverviewModalBtn,
+      gridContainer: overviewPhasesGrid,
+      getTasks: () => pmpTasks,
+      getGroups: () => pmpGroups,
+      getGroupLabel,
+      getTaskContent,
     });
 
     applyStaticTranslations(langToggleBtn);
