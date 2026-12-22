@@ -1,0 +1,8 @@
+[build]
+  command = "pnpm run build"
+  publish = "dist"
+
+# Contexto específico para tu rama de migración (opcional si mantienes lo mismo)
+[context.feat/vite-migration]
+  command = "pnpm run build"
+  publish = "dist"
