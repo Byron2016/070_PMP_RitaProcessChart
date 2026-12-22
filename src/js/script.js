@@ -16,6 +16,8 @@ import {
 import {
   guardarEstadoTablero as guardarEstadoStorage,
   restaurarEstadoTablero as restaurarEstadoStorage,
+  getSavedTheme,
+  saveTheme,
 } from "./storage.js";
 import {
   init as initBoardInteractions,
@@ -46,6 +48,7 @@ const resetAllBtn = document.getElementById("reset-all-btn");
 const toggleGroupCheckBtn = document.getElementById("toggle-group-check-btn");
 const toggleOrderCheckBtn = document.getElementById("toggle-order-check-btn");
 const langToggleBtn = document.getElementById("lang-toggle-btn");
+const themeToggleBtn = document.getElementById("theme-toggle-btn");
 
 const evaluateBtn = document.getElementById("evaluate-btn");
 const modal = document.getElementById("modal-evaluacion");
@@ -116,9 +119,68 @@ function actualizarTextosTareasEnDom() {
   });
 }
 
+// =========================================================
+// 1.5. TEMA CLARO / OSCURO
+// =========================================================
+
+const prefersDarkMedia = window.matchMedia
+  ? window.matchMedia("(prefers-color-scheme: dark)")
+  : null;
+
+function getSystemTheme() {
+  return prefersDarkMedia?.matches ? "dark" : "light";
+}
+
+function getCurrentTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function updateThemeToggleButton(theme = getCurrentTheme()) {
+  if (!themeToggleBtn) return;
+  const isDark = theme === "dark";
+  const label = isDark ? t("switchToLight") : t("switchToDark");
+  themeToggleBtn.setAttribute("aria-pressed", String(isDark));
+  if (label) {
+    themeToggleBtn.title = label;
+    themeToggleBtn.setAttribute("aria-label", label);
+  }
+}
+
+function applyTheme(theme, { persist = false } = {}) {
+  const normalized = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = normalized;
+  updateThemeToggleButton(normalized);
+  if (persist) {
+    saveTheme(normalized);
+  }
+}
+
+applyTheme(getSavedTheme() || getSystemTheme(), { persist: false });
+
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const nextTheme = getCurrentTheme() === "dark" ? "light" : "dark";
+    applyTheme(nextTheme, { persist: true });
+  });
+}
+
+if (prefersDarkMedia) {
+  const handleSystemThemeChange = (e) => {
+    if (!getSavedTheme()) {
+      applyTheme(e.matches ? "dark" : "light", { persist: false });
+    }
+  };
+  if (typeof prefersDarkMedia.addEventListener === "function") {
+    prefersDarkMedia.addEventListener("change", handleSystemThemeChange);
+  } else if (typeof prefersDarkMedia.addListener === "function") {
+    prefersDarkMedia.addListener(handleSystemThemeChange);
+  }
+}
+
 function cambiarIdioma(nextLang, { persist = true } = {}) {
   setLang(nextLang);
   applyStaticTranslations(langToggleBtn);
+  updateThemeToggleButton();
   actualizarTextosTareasEnDom();
   renderGroupHeaders();
   actualizarContadoresColumnas();
@@ -226,10 +288,12 @@ async function loadPmpData() {
     });
 
     applyStaticTranslations(langToggleBtn);
+    updateThemeToggleButton();
     renderGroupHeaders();
     renderPendingTasks({ persist: false });
     restaurarEstadoTablero();
     applyStaticTranslations(langToggleBtn);
+    updateThemeToggleButton();
     actualizarTextosTareasEnDom();
     renderGroupHeaders();
     actualizarContadoresColumnas();

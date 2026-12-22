@@ -314,13 +314,13 @@ export function evaluarProgreso() {
     }
 
     reporteFases += `
-      <div class="resultado-grupo" style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 5px;">
-          <h4 style="margin: 0 0 5px 0; color: #172b4d;">${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
-          <div class="grupo-data-line" style="font-size: 0.9rem;">
+      <div class="resultado-grupo">
+          <h4>${tituloGrupo} (${itemsEnColumna.length}/${totalItemsEsperados})</h4>
+          <div class="grupo-data-line">
               <span>${t("accuracyLabel")}: <strong class="${getClaseColor(
                 pctAciertosGrupo
               )}">${pctAciertosGrupo}%</strong></span>
-              <span style="margin: 0 10px; color: #ccc;">|</span>
+              <span class="data-separator">|</span>
               <span>${t("orderLabel")}: <strong class="${getClaseColor(
                 pctOrden
               )}">${pctOrden}%</strong></span>
@@ -344,9 +344,9 @@ export function evaluarProgreso() {
   }
 
   const resumenGlobalHTML = `
-    <div class="resultado-global-modal" style="background: #f4f5f7; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-        <p style="margin: 0; font-weight: bold; color: #5e6c84; text-transform: uppercase; font-size: 0.75rem;">${t("modalSummaryTitle")}</p>
-        <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 1.1rem;">
+    <div class="resultado-global-modal">
+        <p class="resultado-global-title">${t("modalSummaryTitle")}</p>
+        <div class="resultado-global-values">
             <span>${t("pendingLabel")}: <strong>${pctPending}%</strong></span>
             <span>${t("totalAccuracyLabel")}: <strong class="${getClaseColor(
               pctGlobal

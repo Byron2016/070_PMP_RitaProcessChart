@@ -3,7 +3,8 @@
    ========================================= */
 body {
   font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: #f0f2f5;
+  background-color: var(--bg-body);
+  color: var(--text-primary);
   margin: 0;
   padding: 20px;
   box-sizing: border-box;
@@ -12,6 +13,7 @@ body {
   align-items: stretch;
   height: 100vh;
   overflow: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* Contenedor del título y el botón */
@@ -21,7 +23,7 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 15px;
-  border-bottom: 2px solid #ddd;
+  border-bottom: 2px solid var(--border-color);
   padding-bottom: 10px;
   line-height: 1;
   flex-shrink: 0;
@@ -32,7 +34,7 @@ body {
   flex-direction: column;
   gap: 5px;
   margin-bottom: 15px;
-  border-bottom: 2px solid #ddd;
+  border-bottom: 2px solid var(--border-color);
   padding-bottom: 10px;
   line-height: 1;
   flex-shrink: 0;
@@ -47,7 +49,7 @@ body {
 
 .stats-row {
   font-size: 0.65rem; /* Más pequeño que el título */
-  color: #6b778c; /* Gris suave */
+  color: var(--text-stats); /* Gris suave */
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -56,20 +58,20 @@ body {
 
 .stat-val {
   font-weight: bold;
-  color: #172b4d; /* Resalta el valor numérico */
+  color: var(--text-primary); /* Resalta el valor numérico */
 }
 
 /* Colores dinámicos para los números */
 .stat-low {
-  color: #eb5757;
+  color: var(--stat-low);
   font-weight: bold;
 }
 .stat-medium {
-  color: #f2994a;
+  color: var(--stat-medium);
   font-weight: bold;
 }
 .stat-high {
-  color: #27ae60;
+  color: var(--stat-high);
   font-weight: bold;
 }
 
@@ -78,14 +80,14 @@ body {
 /* se tendría que eliminar */
   margin: 0;
   font-size: 0.75rem;
-  color: #5e6c84;
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
 .title-row h3 {
   margin: 0;
   font-size: 0.75rem;
-  color: #5e6c84;
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
@@ -114,7 +116,24 @@ body {
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1;
-  color: rgb(218, 76, 10);
+  color: var(--lang-color);
+}
+
+/* para el cambio de tema (sol / luna) */
+.btn-theme .icon-sun {
+  display: none;
+}
+
+.btn-theme .icon-moon {
+  display: inline-block;
+}
+
+:root[data-theme="dark"] .btn-theme .icon-sun {
+  display: inline-block;
+}
+
+:root[data-theme="dark"] .btn-theme .icon-moon {
+  display: none;
 }
 
 /* Estilo base para botones de control */
@@ -160,18 +179,18 @@ body {
 
 /* Estilo específico para resaltar el botón de evaluación cuando pases el mouse */
 #evaluate-btn:hover {
-  color: #36b37e; /* Verde para evaluación */
+  color: var(--evaluate-hover); /* Verde para evaluación */
 }
 
 #reset-all-btn:hover {
-  color: #ff5630; /* Rojo/Naranja para reset */
+  color: var(--reset-hover); /* Rojo/Naranja para reset */
 }
 
 /* Estilo del botón de ícono */
 .btn-icon-shuffle {
   background: none;
   border: none;
-  color: #5e6c84;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 1rem;
   transition: color 0.2s, transform 0.2s, background-color 0.2s;
@@ -183,7 +202,7 @@ body {
 }
 
 .btn-icon-shuffle:hover {
-  color: #0052cc;
+  color: var(--accent);
   transform: rotate(15deg); /* Efecto juguetón al pasar el mouse */
 }
 
@@ -193,13 +212,13 @@ body {
 
 /* Estado activo de botones toggle de estudio */
 .btn-icon-shuffle.is-active {
-  color: #0052cc;
-  background-color: rgba(0, 82, 204, 0.15);
+  color: var(--accent);
+  background-color: var(--bg-btn-active);
 }
 
 .btn-icon-shuffle.is-active:hover {
   transform: none;
-  background-color: rgba(0, 82, 204, 0.22);
+  background-color: var(--bg-btn-active-hover);
 }
 
 /* Estilo de la imagen (de ícono) del botón usando spam */
@@ -248,10 +267,28 @@ body {
   mask: url('../assets/icons/icon-group-order-check-btn.svg') no-repeat center / contain;
 }
 
+.icon-moon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: url('../assets/icons/moon.svg') no-repeat center / contain;
+  mask: url('../assets/icons/moon.svg') no-repeat center / contain;
+}
+
+.icon-sun {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: url('../assets/icons/sun.svg') no-repeat center / contain;
+  mask: url('../assets/icons/sun.svg') no-repeat center / contain;
+}
+
 .btn-clear-column {
   background: none;
   border: none;
-  color: #888;
+  color: var(--text-subtle);
   cursor: pointer;
   padding: 0;
   display: flex;
@@ -264,8 +301,25 @@ body {
 }
 
 .btn-clear-column:hover {
-  color: #eb5757; /* Color rojizo para indicar "borrar/quitar" */
-  background-color: rgba(235, 87, 87, 0.1);
+  color: var(--danger); /* Color rojizo para indicar "borrar/quitar" */
+  background-color: var(--bg-clear-col-hover);
+}
+
+#overview-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s, background-color 0.2s;
+}
+
+#overview-btn:hover {
+  color: var(--accent);
 }
 
 .contenedor {
@@ -280,7 +334,7 @@ body {
    2. ESTILO DE COLUMNAS (PENDING Y FASES)
    ========================================= */
 .columna {
-  background-color: #ebedf0;
+  background-color: var(--bg-col);
   width: 200px;
   border-radius: 8px;
   padding: 12px;
@@ -288,7 +342,7 @@ body {
   flex-direction: column;
   border: 2px solid transparent;
   transition: background-color 0.2s, border 0.2s;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-col);
   box-sizing: border-box;
 }
 
@@ -299,7 +353,7 @@ body {
   overflow-y: auto;
   flex-shrink: 0;
   scrollbar-width: thin;
-  scrollbar-color: #c1c7d0 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 #pending.columna::-webkit-scrollbar {
@@ -311,14 +365,14 @@ body {
 }
 
 #pending.columna::-webkit-scrollbar-thumb {
-  background-color: #c1c7d0;
+  background-color: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 
 /* Títulos de las columnas */
 .columna h3 {
   font-size: 0.75rem;
-  color: #5e6c84;
+  color: var(--text-muted);
   text-transform: uppercase;
   margin: 0;
   letter-spacing: 0.5px;
@@ -328,32 +382,33 @@ body {
 
 /* Estado cuando arrastras algo sobre la columna */
 .columna-hover {
-  background-color: #e2eafc;
-  border: 2px dashed #4a90e2;
+  background-color: var(--bg-col-hover);
+  border: 2px dashed var(--accent-card);
 }
 
 /* =========================================
    3. SÚPER COLUMNA "COMPLETED"
    ========================================= */
 .super-columna {
-  background-color: #dfe1e6;
+  background-color: var(--bg-super-col);
   padding: 20px;
   border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  border: 1px solid #c1c7d0;
+  box-shadow: var(--shadow-super-col);
+  border: 1px solid var(--border-strong);
   flex-grow: 1;
   height: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 /* Asegurar que el H2 de Completed se comporte como el H3 de las columnas */
 .super-columna .col-header h2 {
   margin: 0;
   font-size: 0.9rem;
-  color: #172b4d;
+  color: var(--text-primary);
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -362,7 +417,7 @@ body {
   margin: 0 0 15px 0;
   text-align: center;
   font-size: 1.1rem;
-  color: #172b4d;
+  color: var(--text-primary);
   font-weight: 700;
 }
 
@@ -381,14 +436,14 @@ body {
   max-height: 100%;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #c1c7d0 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .fases-container .columna .col-header-container {
   position: sticky;
   top: -12px;
   z-index: 5;
-  background-color: #ebedf0;
+  background-color: var(--bg-col);
   padding-top: 12px;
   margin-top: -12px;
 }
@@ -402,7 +457,7 @@ body {
 }
 
 .fases-container .columna::-webkit-scrollbar-thumb {
-  background-color: #c1c7d0;
+  background-color: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 
@@ -410,21 +465,21 @@ body {
    4. ESTILO DE LOS ITEMS (TARJETAS)
    ========================================= */
 .item {
-  background-color: #ffffff;
+  background-color: var(--bg-card);
   padding: 15px;
   margin-bottom: 10px;
   border-radius: 5px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-card);
   cursor: grab;
   font-size: 0.9rem;
-  color: #172b4d;
-  border-left: 4px solid #4a90e2; /* Detalle de color lateral */
-  transition: transform 0.2s ease, box-shadow 0.1s;
+  color: var(--text-primary);
+  border-left: 4px solid var(--accent-card); /* Detalle de color lateral */
+  transition: transform 0.2s ease, box-shadow 0.1s, background-color 0.2s ease, color 0.2s ease;
   flex-shrink: 0;
 }
 
 .item:hover {
-  background-color: #f4f5f7;
+  background-color: var(--bg-card-hover);
 }
 
 .item:active {
@@ -439,8 +494,8 @@ body {
 
 /* Resaltado visual para actividad señalada con el mouse */
 .item.pointed-item {
-  outline: 2px solid #0052cc;
-  background-color: #eef4ff;
+  outline: 2px solid var(--accent);
+  background-color: var(--bg-card-pointed);
 }
 
 /* Destello breve al aterrizar en la columna destino */
@@ -450,11 +505,11 @@ body {
 
 @keyframes highlightMovedItem {
   0% {
-    background-color: #d2e4ff;
+    background-color: var(--bg-card-flash);
     transform: scale(1.02);
   }
   100% {
-    background-color: #ffffff;
+    background-color: var(--bg-card);
     transform: scale(1);
   }
 }
@@ -476,15 +531,15 @@ body {
 }
 
 .study-badge--ok {
-  background-color: #e3fcef;
-  color: #006644;
-  border: 1px solid #abf5d1;
+  background-color: var(--badge-ok-bg);
+  color: var(--badge-ok-text);
+  border: 1px solid var(--badge-ok-border);
 }
 
 .study-badge--bad {
-  background-color: #ffebe6;
-  color: #bf2600;
-  border: 1px solid #ffbdad;
+  background-color: var(--badge-bad-bg);
+  color: var(--badge-bad-text);
+  border: 1px solid var(--badge-bad-border);
 }
 
 /* =========================================
@@ -513,8 +568,8 @@ body {
 
 /* Espacio fantasma que indica dónde caerá la tarjeta */
 .placeholder {
-  background-color: rgba(0, 0, 0, 0.05);
-  border: 2px dashed #ccc;
+  background-color: var(--bg-placeholder);
+  border: 2px dashed var(--border-dashed);
   border-radius: 5px;
   margin-bottom: 10px;
   min-height: 50px; /* Ajusta según el alto promedio de tus items */
@@ -596,16 +651,22 @@ body {
 .filter-input {
   width: 100%;
   padding: 8px 30px 8px 12px; /* Espacio a la derecha para que el texto no tape la X */
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 0.85rem;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
   box-sizing: border-box; /* Para que el padding no desborde el ancho */
+}
+
+.filter-input::placeholder {
+  color: var(--text-muted);
 }
 
 .filter-input:focus {
   outline: none;
-  border-color: #0052cc; /* Azul igual que tus botones */
-  box-shadow: 0 0 0 2px rgba(0, 82, 204, 0.2);
+  border-color: var(--accent); /* Azul igual que tus botones */
+  box-shadow: 0 0 0 2px var(--accent-focus-ring);
 }
 
 .btn-clear-input {
@@ -614,14 +675,14 @@ body {
   background: none;
   border: none;
   font-size: 1.2rem;
-  color: #888;
+  color: var(--text-subtle);
   cursor: pointer;
   display: none; /* Se oculta por defecto */
   line-height: 1;
 }
 
 .btn-clear-input:hover {
-  color: #eb5757; /* Rojo institucional al pasar el mouse */
+  color: var(--danger); /* Rojo institucional al pasar el mouse */
 }
 
 /* MODAL */
@@ -633,18 +694,25 @@ body {
   top: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--bg-backdrop);
 }
 
 .modal-content {
-  background-color: white;
+  background-color: var(--bg-modal);
+  color: var(--text-primary);
   margin: 10% auto;
   padding: 20px;
   border-radius: 8px;
+  border: 1px solid var(--border-color);
   width: 90%;
   max-width: 450px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-modal);
   position: relative;
+}
+
+.modal-content hr {
+  border: none;
+  border-top: 1px solid var(--border-color);
 }
 
 .close-modal {
@@ -652,7 +720,12 @@ body {
   right: 15px;
   top: 10px;
   font-size: 24px;
+  color: var(--text-muted);
   cursor: pointer;
+}
+
+.close-modal:hover {
+  color: var(--text-primary);
 }
 
 .resultado-item {
@@ -661,15 +734,39 @@ body {
 }
 
 .resultado-item strong {
-  color: #0052cc;
+  color: var(--accent);
+}
+
+.resultado-global-modal {
+  background: var(--bg-modal-subtle);
+  padding: 15px;
+  border-radius: 5px;
+  margin-bottom: 20px;
+}
+
+.resultado-global-title {
+  margin: 0;
+  font-weight: bold;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+
+.resultado-global-values {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 1.1rem;
+  color: var(--text-primary);
 }
 
 .resultado-grupo {
-  background-color: #f4f5f7;
+  background-color: var(--bg-modal-subtle);
   padding: 12px;
   border-radius: 6px;
-  margin-bottom: 10px;
-  border-left: 5px solid #0052cc;
+  margin-bottom: 15px;
+  border-left: 5px solid var(--accent);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -677,9 +774,9 @@ body {
 
 /* Título del grupo */
 .resultado-grupo h4 {
-  margin: 0;
+  margin: 0 0 5px 0;
   font-size: 0.95rem;
-  color: #172b4d;
+  color: var(--text-primary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -689,23 +786,23 @@ body {
   display: flex;
   align-items: center;
   gap: 10px; /* Espacio entre los elementos */
-  font-size: 0.85rem;
-  color: #444;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
 }
 
 /* Separador visual */
 .data-separator {
-  color: #ccc;
+  color: var(--border-dashed);
   font-weight: bold;
 }
 
 .data-item strong {
-  color: #0052cc;
+  color: var(--accent);
 }
 
 /* Estilo para los contadores */
 .col-count,
 .group-total {
   font-weight: 600;
-  color: #6b778c;
+  color: var(--text-stats);
 }
