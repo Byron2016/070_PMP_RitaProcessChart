@@ -10,6 +10,29 @@ export const STORAGE_CONFIG = Object.freeze({
   saveUndoHistory: true,
 });
 
+export const THEME_STORAGE_KEY = "pmp_theme";
+
+export function getSavedTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === "dark" || saved === "light" ? saved : null;
+  } catch (error) {
+    console.warn("No se pudo leer el tema desde localStorage:", error);
+    return null;
+  }
+}
+
+export function saveTheme(theme) {
+  if (theme !== "dark" && theme !== "light") return false;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    return true;
+  } catch (error) {
+    console.warn("No se pudo guardar el tema en localStorage:", error);
+    return false;
+  }
+}
+
 export function obtenerOrdenActualColumnas({
   pendingColumnId = "pending",
   phaseColumnIds = [],
