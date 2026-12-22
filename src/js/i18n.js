@@ -6,7 +6,10 @@
 
 export const SUPPORTED_LANGS = Object.freeze(["en", "es"]);
 export const DEFAULT_LANG = "en";
-export const UI_TRANSLATIONS_URL = "./src/data/ui_translations.json";
+export const UI_TRANSLATIONS_URL = new URL(
+  "../data/ui_translations.json",
+  import.meta.url
+).href;
 
 // Respaldo mínimo por si falla la carga de ui_translations.json
 const FALLBACK_TRANSLATIONS = Object.freeze({

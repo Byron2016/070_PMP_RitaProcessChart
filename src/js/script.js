@@ -6,6 +6,7 @@
 
 import {
   DEFAULT_LANG,
+  UI_TRANSLATIONS_URL,
   loadTranslations,
   t,
   getLang,
@@ -178,8 +179,8 @@ function restaurarEstadoTablero() {
 async function loadPmpData() {
   try {
     const [, pmpResponse] = await Promise.all([
-      loadTranslations("./src/data/ui_translations.json"),
-      fetch("./src/data/pmp_data.json"),
+      loadTranslations(UI_TRANSLATIONS_URL),
+      fetch(new URL("../data/pmp_data.json", import.meta.url).href),
     ]);
 
     const data = await pmpResponse.json();
@@ -378,6 +379,10 @@ function resetAllCompleted() {
   actualizarPuntuacionesTablero();
   guardarEstadoTablero();
 }
+
+document.querySelectorAll(".btn-clear-column[data-column]").forEach((btn) => {
+  btn.addEventListener("click", () => clearToPending(btn.dataset.column));
+});
 
 if (resetAllBtn) {
   resetAllBtn.addEventListener("click", resetAllCompleted);
