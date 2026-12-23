@@ -1,13 +1,13 @@
 {
   "name": "070_PMP_RitaProcessChart",
   "version": "1.0.0",
-  "description": "",
+  "description": "Interactive bilingual (EN/ES) PMP Rita Process Chart study board with drag-and-drop, keyboard shortcuts, real-time scoring, overview modal, and light/dark theme.",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

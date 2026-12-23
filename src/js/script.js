@@ -39,6 +39,7 @@ import {
   renderOverviewBoard,
   isOverviewModalOpen,
 } from "./overview-modal.js";
+import { shuffle, shufflePendingItems } from "./helpers/shuffle.js";
 
 const pendingColumn = document.getElementById("pending");
 const shuffleBtn = document.getElementById("shuffle-btn");
@@ -348,12 +349,17 @@ function actualizarContadoresColumnas() {
   });
 }
 
-function shuffle(array) {
-  for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [array[i], array[j]] = [array[j], array[i]];
-  }
-  return array;
+function shufflePendingTasks({ persist = true } = {}) {
+  return shufflePendingItems({
+    pendingColumn,
+    onBeforeShuffle: limpiarActividadSenalada,
+    onAfterShuffle: () => {
+      actualizarContadoresColumnas();
+      if (persist) {
+        guardarEstadoTablero();
+      }
+    },
+  });
 }
 
 function renderPendingTasks({ persist = true } = {}) {
@@ -452,7 +458,7 @@ if (resetAllBtn) {
   resetAllBtn.addEventListener("click", resetAllCompleted);
 }
 
-shuffleBtn.addEventListener("click", () => renderPendingTasks({ persist: true }));
+shuffleBtn.addEventListener("click", () => shufflePendingTasks({ persist: true }));
 document.addEventListener("DOMContentLoaded", loadPmpData);
 
 // =========================================================
