@@ -1,6 +1,6 @@
 {
   "name": "070_PMP_RitaProcessChart",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Interactive bilingual (EN/ES) PMP Rita Process Chart study board with drag-and-drop, keyboard shortcuts, real-time scoring, overview modal, and light/dark theme.",
   "main": "index.js",
   "scripts": {
@@ -15,11 +15,11 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.30.1",
+      "version": "12.31.0",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.30.1",
+  "packageManager": "pnpm@12.31.0",
   "type": "module",
   "devDependencies": {
     "vite": "^8.4.4"
